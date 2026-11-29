@@ -89,15 +89,24 @@ impl Adb {
     }
 
     pub async fn connect(&self, address: &str) -> Result<(), String> {
-        let output = self
-            .run(&["connect", address], 20)
-            .await
-            .unwrap_or_else(|error| error);
-        if output.contains("connected to") {
-            Ok(())
-        } else {
-            Err(output)
+        if self
+            .devices()
+            .await?
+            .iter()
+            .any(|item| item.serial == address && item.state == "offline")
+        {
+            self.disconnect(address).await;
         }
+        let output = self.run(&["connect", address], 20).await?;
+        if !output.contains("connected to") {
+            return Err(output);
+        }
+        self.run(&["-s", address, "wait-for-device"], 5)
+            .await
+            .map(|_| ())
+            .map_err(|_| {
+                "The device is still offline. Unlock it, then reconnect and try again.".into()
+            })
     }
 
     pub async fn disconnect(&self, address: &str) {
@@ -112,7 +121,7 @@ impl Adb {
                     serial,
                     "shell",
                     &format!(
-                        "settings get global device_name; getprop ro.product.model; getprop ro.build.characteristics; dumpsys package {PACKAGE} | grep -m1 versionName"
+                        "settings get global device_name; getprop ro.product.model; getprop ro.build.characteristics; dumpsys package {PACKAGE}"
                     ),
                 ],
                 20,
@@ -144,12 +153,20 @@ pub fn parse_devices(text: &str) -> Vec<Listed> {
         .skip(1)
         .filter_map(|line| {
             let mut parts = line.split_whitespace();
+            let serial = parts.next()?;
+            if is_emulator(serial) {
+                return None;
+            }
             Some(Listed {
-                serial: parts.next()?.to_string(),
+                serial: serial.to_string(),
                 state: parts.next()?.to_string(),
             })
         })
         .collect()
+}
+
+pub fn is_emulator(serial: &str) -> bool {
+    serial.starts_with("emulator-")
 }
 
 fn parse_description(text: &str) -> Description {
@@ -181,4 +198,51 @@ fn parse_description(text: &str) -> Description {
 /// USB serials are plain IDs; Wi-Fi ones are `host:port` or an mDNS instance name.
 pub fn is_wireless(serial: &str) -> bool {
     serial.contains(':') || serial.contains("._adb-tls-connect")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_list_excludes_emulators_and_keeps_real_device_states() {
+        let devices = parse_devices(concat!(
+            "List of devices attached\r\n",
+            "emulator-5564\tdevice\r\n",
+            "SamsungUsbSerial\tdevice\r\n",
+            "192.168.0.20:38839\toffline\r\n",
+            "WatchUsbSerial\tunauthorized\r\n",
+        ));
+        let entries: Vec<_> = devices
+            .iter()
+            .map(|item| (item.serial.as_str(), item.state.as_str()))
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                ("SamsungUsbSerial", "device"),
+                ("192.168.0.20:38839", "offline"),
+                ("WatchUsbSerial", "unauthorized"),
+            ],
+        );
+    }
+
+    #[test]
+    fn device_description_accepts_missing_package_and_reads_installed_version() {
+        let uninstalled = parse_description(concat!(
+            "Galaxy A55\r\nSM-A556E\r\nphone\r\n",
+            "Unable to find package: com.noted.android\r\n",
+        ));
+        assert_eq!(uninstalled.name, "Galaxy A55");
+        assert!(!uninstalled.watch);
+        assert_eq!(uninstalled.installed, None);
+
+        let installed = parse_description(concat!(
+            "Galaxy Watch\nSM-L355F\nwatch\n",
+            "Packages:\n  Package [com.noted.android]:\n",
+            "    versionCode=19 minSdk=26 targetSdk=36\n    versionName=0.5.1\n",
+        ));
+        assert!(installed.watch);
+        assert_eq!(installed.installed.as_deref(), Some("0.5.1"));
+    }
 }

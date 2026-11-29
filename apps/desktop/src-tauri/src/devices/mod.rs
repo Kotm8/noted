@@ -3,7 +3,7 @@ mod release;
 mod tool;
 
 use crate::gateway::{failure, token, Gateway};
-use adb::{is_wireless, Adb, Listed};
+use adb::{is_emulator, is_wireless, Adb, Listed};
 use axum::{
     body::Body,
     extract::State,
@@ -77,10 +77,11 @@ pub struct Devices {
 impl Devices {
     pub fn new(directory: &std::path::Path) -> Self {
         let store = directory.join("devices.json");
-        let saved = fs::read(&store)
+        let mut saved: Vec<Saved> = fs::read(&store)
             .ok()
             .and_then(|raw| serde_json::from_slice(&raw).ok())
             .unwrap_or_default();
+        saved.retain(|item| !item.serial.as_deref().is_some_and(is_emulator));
         Self {
             store,
             tools: directory.join("tools"),

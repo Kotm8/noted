@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Fix first-time phone setup over USB in the Windows app.
+- Keep Android emulators out of the installer and verify that phones and watches are online after reconnecting over Wi-Fi.
+
 ## 0.5.1
 
 - Assign a default day template to each weekday in Time tracking settings. Calendar shows its name and applies it automatically to empty days.
