@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -31,6 +32,45 @@ def day_template(owner: TestClient, activity_id: str, blocks: list[dict] | None 
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def test_weekday_defaults_apply_once_to_empty_days(owner, db, monkeypatch):
+    monkeypatch.setattr("app.templates.service.utc_now", lambda: datetime(2026, 11, 30, tzinfo=UTC))
+    work = activity(owner)
+    item = day_template(owner, work["id"])
+    before = owner.get(f"{API}/time-tracking/tracker").json()
+    saved = owner.put(
+        f"{API}/time-tracking/preferences",
+        json={
+            "revision": before["revision"],
+            "weekday_templates": {"0": item["id"]},
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["preferences"]["weekday_templates"] == {"0": item["id"]}
+    occupied = "2026-12-07"
+    existing = owner.post(
+        f"{API}/schedule/plans",
+        json={
+            "activity_id": work["id"],
+            "title": "Keep this plan",
+            "date": occupied,
+            "timezone": "UTC",
+            "start_minute": 700,
+            "end_minute": 760,
+        },
+    )
+    assert existing.status_code == 201
+    params = {"start": "2026-11-23", "end": "2026-12-14"}
+    url = f"{API}/templates/days/apply-defaults"
+    assert owner.post(url, params=params).json() == {"added": 1}
+    assert owner.post(url, params=params).json() == {"added": 0}
+    dates = db.scalars(select(SchedulePlan.date).order_by(SchedulePlan.date)).all()
+    assert [str(day) for day in dates] == ["2026-11-30", occupied, "2026-12-14"]
+    assert owner.delete(f"{API}/templates/days/{item['id']}?revision=1").status_code == 204
+    assert (
+        owner.get(f"{API}/time-tracking/tracker").json()["preferences"]["weekday_templates"] == {}
+    )
 
 
 def test_note_templates_preserve_whitespace_and_reject_stale_edits(

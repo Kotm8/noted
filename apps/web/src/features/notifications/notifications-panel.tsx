@@ -102,6 +102,29 @@ export function NotificationsPanel() {
               }
             />
           </label>
+          <label>
+            Repeat unanswered activity prompts
+            <Select
+              label="Repeat unanswered activity prompts"
+              value={String(settings.data.plan_repeat_minutes ?? 2)}
+              options={[
+                { value: "0", label: "Off" },
+                { value: "1", label: "Every minute" },
+                ...[2, 5, 10, 15, 30, 60].map((minutes) => ({
+                  value: String(minutes),
+                  label: `Every ${minutes} minutes`,
+                })),
+              ]}
+              onChange={(value) =>
+                save.mutate({
+                  ...settings.data!,
+                  plan_repeat_minutes: Number(
+                    value,
+                  ) as NotificationPreferences["plan_repeat_minutes"],
+                })
+              }
+            />
+          </label>
           <fieldset className="quiet-hours">
             <label className="notification-enabled">
               <input

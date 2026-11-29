@@ -6,7 +6,7 @@ import { useMobileLayout } from "../../lib/layout";
 import { liveInterval } from "../../lib/live";
 import { useTracking } from "../time-tracking/use-tracking";
 import { scheduleApi } from "../schedule/api";
-import { addDays, wallTime, zonedParts } from "../schedule/dates";
+import { addDays, habitDay, wallTime, zonedParts } from "../schedule/dates";
 import { useWorkspaceShell } from "../workspaces/shell-context";
 import { HomeHeader } from "./components/home-header";
 import { DayRuler } from "./components/day-ruler";
@@ -39,6 +39,11 @@ export function HomePage(props: HomePageProps) {
   const timezone =
     preferences?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = zonedParts(now, timezone).date;
+  const habitsToday = habitDay(
+    now,
+    timezone,
+    preferences?.habit_day_start_minute,
+  );
   const start = wallTime(today, 0, timezone);
   const end = wallTime(addDays(today, 3), 0, timezone);
   const board = useQuery({
@@ -56,7 +61,7 @@ export function HomePage(props: HomePageProps) {
     return (
       <PhoneHome
         {...props}
-        {...{ today, timezone, now, error, retry }}
+        {...{ today, habitsToday, timezone, now, error, retry }}
         board={board.data}
         activities={tracking.activities.data ?? []}
         openHabits={() => shell.openPage("/habits")}
@@ -103,7 +108,10 @@ export function HomePage(props: HomePageProps) {
             board={board.data}
             onOpen={props.onOpen}
           />
-          <HomeHabits today={today} onOpen={() => shell.openPage("/habits")} />
+          <HomeHabits
+            today={habitsToday}
+            onOpen={() => shell.openPage("/habits")}
+          />
           <HomeFood
             today={today}
             timezone={timezone}

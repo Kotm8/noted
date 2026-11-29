@@ -22,6 +22,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.noted.android.features.tracker.TrackerTileService
+import com.noted.android.features.tracker.TrackerWidget
 import com.noted.android.connection.ConnectionStore
 import com.noted.android.connection.ServerAddress
 import com.noted.android.data.LocalStore
@@ -105,7 +106,14 @@ class PilotPlugin : Plugin() {
     private val authOperations = Mutex()
     private val requests = ConcurrentHashMap<String, PendingRequest>()
     private val streams = ConcurrentHashMap<String, Stream>()
-    private val live = PilotLive { notifyListeners("liveEvent", it) }
+    private val live = PilotLive { event ->
+        notifyListeners("liveEvent", event)
+        val change = runCatching { JSONObject(event.optString("data")) }.getOrNull()
+        when (change?.optString("topic")) {
+            "tracker", "schedule" -> TrackerWidget.requestRefresh(context)
+            "settings" -> if (change.optString("settings") == "tracking") TrackerWidget.requestRefresh(context)
+        }
+    }
     private val uploads by lazy { PilotMultipart(context) }
     private val offline by lazy { PilotOffline(context) }
     private val pictures by lazy { PilotMediaCache(context) }
@@ -641,7 +649,6 @@ class PilotPlugin : Plugin() {
                         runCatching { offline.lock(discard = false) }
                         runCatching { pictures.clear() }
                         runCatching { PushRegistration.disable(context) }
-                        com.noted.android.features.tracker.TrackerNotification.clear(context)
                         TrackerTileService.refresh(context)
                     }
                 }
@@ -763,14 +770,15 @@ class PilotPlugin : Plugin() {
                     runCatching { offline.lock(discard = true) }
                     runCatching { pictures.clear() }
                     PushRegistration.disconnect(context)
-                    com.noted.android.features.tracker.TrackerNotification.clear(context)
                     TrackerTileService.refresh(context)
                 }
                 if (path == "/time-tracking/tracker" && response.isSuccessful) {
-                    val binding = PilotTracker.binding(connection)
-                    if (binding != null) scope.launch {
-                        runCatching { PilotTracker.sync(context, expected = binding, snapshot = JSONObject(responseBody)) }
-                    }
+                    TrackerTileService.refresh(context)
+                }
+                if (method != "GET" && response.isSuccessful &&
+                    (path.startsWith("/time-tracking/") || path.startsWith("/schedule/"))
+                ) {
+                    TrackerWidget.requestRefresh(context, replace = true)
                 }
                 if (path == "/auth/login" && response.isSuccessful && PushRegistration.wasEnabled(context) &&
                     connection.origin.startsWith("https://") && notificationPermission()
@@ -957,6 +965,7 @@ class PilotPlugin : Plugin() {
         secrets.write(JSONObject().put("origin", origin)
             .put("cookies", JSONArray(cookies.filter { it.name in SESSION_COOKIES }.map(Cookie::toString)))
             .toString())
+        runCatching { TrackerWidget.sessionChanged(context) }
     }
 
     private fun normalizedOrigin(value: String) =

@@ -178,7 +178,15 @@ test("channel library opens source messages and preserves the composer", async (
   });
   await page.goto(`/w/${data.project.id}/c/${data.channel.id}`);
   await page.getByLabel("Message links", { exact: true }).fill("Keep my draft");
-  await page.getByRole("tab", { name: "Files & links", exact: true }).click();
+  const messages = page.getByRole("tab", { name: "Messages", exact: true });
+  const files = page.getByRole("tab", { name: "Files & links", exact: true });
+  await messages.press("ArrowRight");
+  await expect(files).toBeFocused();
+  await expect(messages).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("tabpanel", { name: "Files & links", exact: true }),
+  ).toBeVisible();
   await expect(
     page
       .locator(".library-link")
@@ -189,7 +197,7 @@ test("channel library opens source messages and preserves the composer", async (
   await expect(page.getByLabel("Message links", { exact: true })).toHaveValue(
     "Keep my draft",
   );
-  await page.getByRole("tab", { name: "Files & links", exact: true }).click();
+  await files.click();
   await page.getByRole("button", { name: "Open reply", exact: true }).click();
   await expect(
     page.locator(`.writing-sidebar #note-${data.reply.id}`),

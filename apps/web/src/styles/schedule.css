@@ -997,9 +997,15 @@ input.time-input[aria-invalid="true"] {
     min-height: 40px;
     padding: 0;
   }
-  .schedule-toolbar-actions :is(.schedule-save-day, .day-use-template) span,
-  .schedule-date-cell .day-use-template span {
+  .schedule-toolbar-actions
+    :is(.schedule-save-day, .day-use-template:not(.has-default-template))
+    span,
+  .schedule-date-cell .day-use-template:not(.has-default-template) span {
     display: none;
+  }
+  .schedule-toolbar-actions .day-use-template.has-default-template {
+    flex: 0 1 100px;
+    padding-inline: 6px;
   }
   .schedule-toolbar-actions .schedule-add-plan {
     min-height: 40px;
@@ -1134,6 +1140,9 @@ input.time-input[aria-invalid="true"] {
   .schedule-date-cell .day-use-template {
     width: 36px;
     min-height: 34px;
+  }
+  .schedule-date-cell .day-use-template.has-default-template {
+    width: 100%;
   }
   .selected-day .schedule-date-cell {
     box-shadow: inset 2px 0 var(--accent);

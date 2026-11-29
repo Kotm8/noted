@@ -9,8 +9,10 @@ import {
 } from "lucide-react";
 import { ComicHalftone } from "../../components/ui/comic-halftone";
 import { Notice } from "../../components/ui/notice";
+import { TabList } from "../../components/ui/tab-list";
 import { AssistantButton } from "../ai/assistant/assistant-button";
-import { isMobileLayout } from "../../lib/layout";
+import { isAndroidPilot } from "../../lib/android-pilot";
+import { useMobileLayout } from "../../lib/layout";
 import { useWorkspaceShell } from "../workspaces/shell-context";
 import { useFinance } from "./api";
 import { FinanceEditor, type EditorTarget } from "./editor";
@@ -23,8 +25,14 @@ import { ImportDock } from "./import-dock";
 import { money, shiftMonth } from "./money";
 import "./finance.css";
 
+const financeViews = [
+  { value: "tracking", label: "Tracking" },
+  { value: "purchases", label: "Planned purchases" },
+] as const;
+
 export function FinancePage() {
   const shell = useWorkspaceShell();
+  const mobile = useMobileLayout();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [month, setMonth] = useState<string>();
@@ -54,9 +62,7 @@ export function FinancePage() {
     setParams(next, { replace: true });
   }, [board, params, setParams]);
   const settings = () =>
-    navigate(
-      isMobileLayout() ? "/finance?settings=finance" : "/settings/finance",
-    );
+    navigate(mobile ? "/finance?settings=finance" : "/settings/finance");
   return (
     <>
       <header className="channel-header">
@@ -74,159 +80,160 @@ export function FinancePage() {
         </div>
         <div className="header-actions">
           <AssistantButton />
-          <button
-            className="icon-button"
-            aria-label="Finance settings"
-            onClick={settings}
-          >
-            <Settings2 size={17} />
-          </button>
+          {!(isAndroidPilot && mobile) && (
+            <button
+              className="icon-button"
+              aria-label="Finance settings"
+              onClick={settings}
+            >
+              <Settings2 size={17} />
+            </button>
+          )}
         </div>
       </header>
       <div className="finance-scroll" ref={scroll}>
         <div className="finance-content">
-          <nav
+          <TabList
+            id="finance"
             className="finance-tabs"
-            role="tablist"
-            aria-label="Finance view"
+            label="Finance view"
+            options={financeViews}
+            selected={purchases ? "purchases" : "tracking"}
+            onSelect={(tab) => {
+              const next = new URLSearchParams(params);
+              if (tab === "purchases") next.set("tab", "purchases");
+              else next.delete("tab");
+              scroll.current?.scrollTo({ top: 0, left: 0 });
+              setParams(next, { replace: true });
+            }}
+          />
+          <div
+            role="tabpanel"
+            aria-labelledby={
+              purchases ? "finance-purchases-tab" : "finance-tracking-tab"
+            }
           >
-            {["Tracking", "Planned purchases"].map((label, index) => (
-              <button
-                key={label}
-                role="tab"
-                aria-selected={purchases === (index === 1)}
-                onClick={() => {
-                  const next = new URLSearchParams(params);
-                  if (index) next.set("tab", "purchases");
-                  else next.delete("tab");
-                  scroll.current?.scrollTo({ top: 0, left: 0 });
-                  setParams(next, { replace: true });
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-          {query.error ? (
-            <Notice>{query.error.message}</Notice>
-          ) : !board ? (
-            <div className="finance-loading" aria-label="Loading Finance" />
-          ) : purchases ? (
-            <Purchases board={board} onEdit={setEditor} />
-          ) : (
-            <>
-              <div className="finance-month-heading">
-                <div>
-                  <button
-                    className="icon-button"
-                    aria-label="Previous month"
-                    onClick={() => {
-                      setMonth(shiftMonth(board.month, -1));
-                      setOffset(0);
-                    }}
-                  >
-                    <ChevronLeft size={17} />
-                  </button>
-                  <h2>
-                    {new Date(`${board.month}T12:00:00`).toLocaleDateString(
-                      undefined,
-                      { month: "long" },
-                    )}
-                    <span>{board.month.slice(0, 4)}</span>
-                  </h2>
-                  <button
-                    className="icon-button"
-                    aria-label="Next month"
-                    onClick={() => {
-                      setMonth(shiftMonth(board.month, 1));
-                      setOffset(0);
-                    }}
-                  >
-                    <ChevronRight size={17} />
-                  </button>
-                </div>
-                <div className="finance-balance-summary">
+            {query.error ? (
+              <Notice>{query.error.message}</Notice>
+            ) : !board ? (
+              <div className="finance-loading" aria-label="Loading Finance" />
+            ) : purchases ? (
+              <Purchases board={board} onEdit={setEditor} />
+            ) : (
+              <>
+                <div className="finance-month-heading">
                   <div>
-                    <span>
-                      {board.accounts.length === 1
-                        ? board.accounts[0].name
-                        : "All accounts"}
-                    </span>
-                    <strong title="Total balance, including money set aside">
-                      {money(board.balance, board.settings.currency)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Set aside</span>
-                    <strong>
-                      {money(board.reserved, board.settings.currency)}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-              <section
-                className="finance-account-balances"
-                aria-labelledby="finance-account-balances"
-              >
-                <h3 id="finance-account-balances">Account balances</h3>
-                <ul>
-                  {board.accounts.map((account) => (
-                    <li key={account.id}>
-                      <span>
-                        {account.name}
-                        {account.archived && <small>Archived</small>}
-                      </span>
-                      <strong>
-                        {money(account.balance, board.settings.currency)}
-                      </strong>
-                      {account.reserved > 0 && (
-                        <small>
-                          {money(account.available, board.settings.currency)}{" "}
-                          available
-                        </small>
+                    <button
+                      className="icon-button"
+                      aria-label="Previous month"
+                      onClick={() => {
+                        setMonth(shiftMonth(board.month, -1));
+                        setOffset(0);
+                      }}
+                    >
+                      <ChevronLeft size={17} />
+                    </button>
+                    <h2>
+                      {new Date(`${board.month}T12:00:00`).toLocaleDateString(
+                        undefined,
+                        { month: "long" },
                       )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <div className="finance-split">
-                <aside className="finance-overview">
-                  <ProfitGauge
-                    profit={board.profit}
-                    maximum={board.settings.gauge_maximum}
-                    currency={board.settings.currency}
-                  />
-                  <div className="finance-income-spent">
+                      <span>{board.month.slice(0, 4)}</span>
+                    </h2>
+                    <button
+                      className="icon-button"
+                      aria-label="Next month"
+                      onClick={() => {
+                        setMonth(shiftMonth(board.month, 1));
+                        setOffset(0);
+                      }}
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+                  </div>
+                  <div className="finance-balance-summary">
                     <div>
-                      <span>Income received</span>
-                      <strong>
-                        {money(board.income, board.settings.currency)}
+                      <span>
+                        {board.accounts.length === 1
+                          ? board.accounts[0].name
+                          : "All accounts"}
+                      </span>
+                      <strong title="Total balance, including money set aside">
+                        {money(board.balance, board.settings.currency)}
                       </strong>
                     </div>
                     <div>
-                      <span>Spent this month</span>
+                      <span>Set aside</span>
                       <strong>
-                        {money(board.spent, board.settings.currency)}
+                        {money(board.reserved, board.settings.currency)}
                       </strong>
                     </div>
                   </div>
-                  <Savings board={board} onSettings={settings} />
-                  <UpcomingPayments board={board} onEdit={setEditor} />
-                </aside>
-                <Transactions
-                  board={board}
-                  search={search}
-                  onSearch={(value) => {
-                    setSearch(value);
-                    setOffset(0);
-                  }}
-                  onAdd={() => setEditor({ entity: "entry" })}
-                  offset={offset}
-                  onPage={setOffset}
-                />
-              </div>
-            </>
-          )}
+                </div>
+                <section
+                  className="finance-account-balances"
+                  aria-labelledby="finance-account-balances"
+                >
+                  <h3 id="finance-account-balances">Account balances</h3>
+                  <ul>
+                    {board.accounts.map((account) => (
+                      <li key={account.id}>
+                        <span>
+                          {account.name}
+                          {account.archived && <small>Archived</small>}
+                        </span>
+                        <strong>
+                          {money(account.balance, board.settings.currency)}
+                        </strong>
+                        {account.reserved > 0 && (
+                          <small>
+                            {money(account.available, board.settings.currency)}{" "}
+                            available
+                          </small>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                <div className="finance-split">
+                  <aside className="finance-overview">
+                    <ProfitGauge
+                      profit={board.profit}
+                      maximum={board.settings.gauge_maximum}
+                      currency={board.settings.currency}
+                    />
+                    <div className="finance-income-spent">
+                      <div>
+                        <span>Income received</span>
+                        <strong>
+                          {money(board.income, board.settings.currency)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Spent this month</span>
+                        <strong>
+                          {money(board.spent, board.settings.currency)}
+                        </strong>
+                      </div>
+                    </div>
+                    <Savings board={board} onSettings={settings} />
+                    <UpcomingPayments board={board} onEdit={setEditor} />
+                  </aside>
+                  <Transactions
+                    board={board}
+                    search={search}
+                    onSearch={(value) => {
+                      setSearch(value);
+                      setOffset(0);
+                    }}
+                    onAdd={() => setEditor({ entity: "entry" })}
+                    offset={offset}
+                    onPage={setOffset}
+                  />
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
       {board && (

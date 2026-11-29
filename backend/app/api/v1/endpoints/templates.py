@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -83,6 +84,18 @@ def capture_day(
     current: AuthenticatedSession = Depends(get_current_session),
 ) -> DayTemplate:
     return TemplateService(db).capture(current.user.id, data)
+
+
+@router.post("/days/apply-defaults")
+def apply_defaults(
+    start: date,
+    end: date,
+    db: Session = Depends(get_db),
+    current: AuthenticatedSession = Depends(get_current_session),
+) -> dict[str, int]:
+    added = TemplateService(db).apply_weekday_defaults(current.user.id, start, end)
+    db.commit()
+    return {"added": added}
 
 
 @router.put("/days/{identifier}", response_model=DayTemplateResponse)

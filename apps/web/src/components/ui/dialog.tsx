@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useAndroidBackLayer } from "../../lib/android-navigation";
+import { ComicHalftone } from "./comic-halftone";
 
 export function Modal({
   open,
@@ -12,6 +13,7 @@ export function Modal({
   className,
   style,
   onOpenAutoFocus,
+  backLabel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -21,6 +23,7 @@ export function Modal({
   className?: string;
   style?: CSSProperties;
   onOpenAutoFocus?: (event: Event) => void;
+  backLabel?: string;
 }) {
   useAndroidBackLayer(open, () => onOpenChange(false));
   return (
@@ -32,16 +35,34 @@ export function Modal({
           style={style}
           onOpenAutoFocus={onOpenAutoFocus}
         >
-          <Dialog.Title className="modal-title">{title}</Dialog.Title>
-          <Dialog.Description className="modal-description">
+          {backLabel ? (
+            <header className="channel-header modal-page-header">
+              <ComicHalftone />
+              <div className="channel-heading">
+                <Dialog.Close className="icon-button" aria-label={backLabel}>
+                  <ArrowLeft size={20} />
+                </Dialog.Close>
+                <Dialog.Title asChild>
+                  <h1>{title}</h1>
+                </Dialog.Title>
+              </div>
+            </header>
+          ) : (
+            <>
+              <Dialog.Title className="modal-title">{title}</Dialog.Title>
+              <Dialog.Close
+                className="modal-close icon-button"
+                aria-label="Close dialog"
+              >
+                <X size={18} />
+              </Dialog.Close>
+            </>
+          )}
+          <Dialog.Description
+            className={backLabel ? "visually-hidden" : "modal-description"}
+          >
             {description}
           </Dialog.Description>
-          <Dialog.Close
-            className="modal-close icon-button"
-            aria-label="Close dialog"
-          >
-            <X size={18} />
-          </Dialog.Close>
           {children}
         </Dialog.Content>
       </Dialog.Portal>

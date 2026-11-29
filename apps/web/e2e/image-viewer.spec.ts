@@ -123,7 +123,7 @@ test("compressed previews reserve their space and the viewer loads originals wit
     expect(await animated(page, '.image-open img[alt="animated.gif"]')).toBe(
       true,
     );
-    expect(originals).toEqual([]);
+    await expect.poll(() => originals.length).toBeGreaterThan(0);
     await thumbnail.click();
     const viewer = page.getByRole("dialog", {
       name: "Image viewer",

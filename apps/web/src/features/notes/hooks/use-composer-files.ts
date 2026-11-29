@@ -26,15 +26,18 @@ export function useComposerFiles(draftId: string) {
   });
   const [writes, setWrites] = useState(0);
   const pending = useRef(Promise.resolve());
+  const loadedKey = useRef<string | null>(null);
   const files = selection.key === storageKey ? selection.files : [];
   const filesLoading = selection.key !== storageKey || writes > 0;
 
   useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey || loadedKey.current === storageKey) return;
     let active = true;
     void readFiles(storageKey).then(
       (saved) => {
-        if (active) setSelection({ key: storageKey, files: saved ?? [] });
+        if (!active) return;
+        loadedKey.current = storageKey;
+        setSelection({ key: storageKey, files: saved ?? [] });
       },
       () => {
         if (!active) return;

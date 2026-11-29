@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
+import { isComposingKey } from "../../../lib/keyboard";
+import { useTextareaAutosize } from "../../../lib/use-textarea-autosize";
 import { notesApi } from "../api";
 import type { Note } from "../types";
 import { useMentionDirectory } from "../mention-context";
@@ -29,13 +31,7 @@ export function NoteEditor({ note, onClose }: NoteEditorProps) {
   const mentions = useMentionPicker(inputRef, content, editable.refs);
   const formatting = useFormatting(inputRef);
   const [formattingVisible] = useFormattingVisible();
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    input.style.height = "auto";
-    const border = input.offsetHeight - input.clientHeight;
-    input.style.height = `${Math.min(input.scrollHeight + border, 360)}px`;
-  }, [content]);
+  useTextareaAutosize(inputRef, content);
   const update = useMutation({
     mutationFn: () =>
       notesApi.update(
@@ -69,6 +65,7 @@ export function NoteEditor({ note, onClose }: NoteEditorProps) {
       {mentions.menu}
       {formattingVisible && formatting.toolbar}
       <textarea
+        className="auto-size-textarea"
         ref={inputRef}
         aria-label="Edit note"
         autoFocus
@@ -85,6 +82,7 @@ export function NoteEditor({ note, onClose }: NoteEditorProps) {
         maxLength={40000}
         rows={1}
         onKeyDown={(event) => {
+          if (isComposingKey(event.nativeEvent)) return;
           if (mentions.onKeyDown(event) || formatting.onKeyDown(event)) return;
           if (event.key === "Escape") {
             event.preventDefault();

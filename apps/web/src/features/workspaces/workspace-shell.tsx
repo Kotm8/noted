@@ -1,12 +1,20 @@
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { useAssistant } from "../ai/assistant/context";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { isMobileLayout, useMobileLayout } from "../../lib/layout";
 import { isAndroidPilot } from "../../lib/android-pilot";
 import {
   syncAndroidRoute,
   useAndroidBackLayer,
+  useAndroidRouteBack,
 } from "../../lib/android-navigation";
 import { finishStartup } from "../../lib/startup";
 import { useLiveUpdates } from "../../lib/use-live-updates";
@@ -77,9 +85,10 @@ function linkedTargetNote(pathname: string, search: string) {
   return id ? { channelId: pathname.split("/").at(-1) ?? "", id } : null;
 }
 
-function initialWriting(): WritingPanel | null {
-  const params = new URLSearchParams(window.location.search);
-  const channelId = window.location.pathname.split("/").at(-1) ?? "";
+function linkedWriting(pathname: string, search: string): WritingPanel | null {
+  const channelId = /^\/w\/[^/]+\/c\/([^/]+)$/.exec(pathname)?.[1];
+  if (!channelId) return null;
+  const params = new URLSearchParams(search);
   const entry = params.get("entry");
   if (entry) return { kind: "journal", id: entry, channelId };
   const thread = params.get("thread");
@@ -188,11 +197,11 @@ export function WorkspaceShell({
         ? "templates"
         : trackingSection
           ? "tracking"
-          : "appearance");
+          : undefined);
   useEffect(() => {
     if (settingsOpen && !mobileLayout) {
       assistant.setOpen(false);
-      navigate(`/settings/${requestedSettings}`);
+      navigate(`/settings/${requestedSettings ?? "appearance"}`);
       setSettingsOpen(false);
       setAiSettings(false);
       setTemplateSettings(false);
@@ -205,14 +214,32 @@ export function WorkspaceShell({
     channel: Channel;
     tab: "messages" | "writing";
   } | null>(null);
-  const [writing, setWritingPanel] = useState<WritingPanel | null>(
-    initialWriting,
+  const [writing, setWritingPanel] = useState<WritingPanel | null>(() =>
+    linkedWriting(window.location.pathname, window.location.search),
   );
+  const activeWriting =
+    writing?.channelId === navigation.channel?.id ? writing : null;
+  const libraryParent =
+    phone && typeof location.state?.phoneLibrarySearch === "string"
+      ? location.state.phoneLibrarySearch
+      : undefined;
   const [selectedNote, setTargetNote] =
     useState<ReturnType<typeof linkedTargetNote>>(null);
   const targetNote =
     linkedTargetNote(location.pathname, location.search) ?? selectedNote;
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const drawerOpen = mobileLayout && mobileNavigationOpen;
+  const drawerOpener = useRef<HTMLElement>(null);
+  const drawerDismiss = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (drawerOpen) {
+      drawerDismiss.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (document.activeElement === document.body)
+      drawerOpener.current?.focus({ preventScroll: true });
+    drawerOpener.current = null;
+  }, [drawerOpen]);
   const [browsedWorkspaceId, setBrowsedWorkspaceId] = useState<string>();
   const browsedWorkspace =
     phone && mobileNavigationOpen
@@ -231,7 +258,7 @@ export function WorkspaceShell({
       Boolean(channelScheduling) ||
       assistant.open ||
       searchOpen ||
-      Boolean(writing),
+      Boolean(activeWriting),
     (open) => {
       if (open) openNavigation();
       else closeNavigation();
@@ -239,8 +266,17 @@ export function WorkspaceShell({
   );
   useAndroidBackLayer(mobileNavigationOpen, () => closeNavigation());
   useAndroidBackLayer(searchOpen, () => closeSearch());
-  useAndroidBackLayer(Boolean(writing), () => setWritingPanel(null));
+  useAndroidBackLayer(Boolean(activeWriting), closeWriting);
+  useAndroidRouteBack(phone, backFromPage);
   useEffect(() => syncAndroidRoute(location.pathname), [location.pathname]);
+  useEffect(() => {
+    if (!phone) return;
+    const panel = linkedWriting(location.pathname, location.search);
+    if (!panel) return;
+    setWritingPanel(panel);
+    setSearchOpen(false);
+    setMobileNavigationOpen(false);
+  }, [phone, location.key, location.pathname, location.search]);
   useEffect(() => {
     if (
       location.pathname === "/nutrition" &&
@@ -283,6 +319,53 @@ export function WorkspaceShell({
     setWritingPanel(panel);
   }
 
+  function replaceChannelSearch(search: string) {
+    navigate({ pathname: window.location.pathname, search }, { replace: true });
+  }
+
+  function closeWriting() {
+    setWritingPanel(null);
+    if (!phone) return;
+    if (libraryParent !== undefined) {
+      replaceChannelSearch(libraryParent);
+    } else {
+      const params = new URLSearchParams(location.search);
+      if (!params.has("thread") && !params.has("entry")) return;
+      params.delete("thread");
+      params.delete("reply");
+      params.delete("entry");
+      replaceChannelSearch(params.toString());
+    }
+  }
+
+  function backFromPage() {
+    cancelChannelNavigation();
+    const { pathname, search } = window.location;
+    if (/^\/(?:home\/?)?$/i.test(pathname)) return false;
+    const params = new URLSearchParams(search);
+    if (
+      libraryParent !== undefined &&
+      pathname === location.pathname &&
+      search === location.search
+    ) {
+      replaceChannelSearch(libraryParent);
+    } else if (
+      pathname.startsWith("/w/") &&
+      (params.get("view") === "files" || params.has("note"))
+    ) {
+      if (params.get("view") === "files") params.delete("view");
+      else params.delete("note");
+      params.delete("write");
+      setTargetNote(null);
+      replaceChannelSearch(params.toString());
+    } else {
+      setTargetNote(null);
+      setWritingPanel(null);
+      navigate("/", { replace: true });
+    }
+    return true;
+  }
+
   function openSearch() {
     setSearchOpen(true);
     setWritingPanel(null);
@@ -300,13 +383,20 @@ export function WorkspaceShell({
   }
 
   function openNavigation() {
+    if (!drawerOpen) {
+      const active = document.activeElement;
+      drawerOpener.current =
+        active instanceof HTMLElement && active.matches(".mobile-menu")
+          ? active
+          : null;
+    }
     setBrowsedWorkspaceId(undefined);
     setMobileNavigationOpen(true);
   }
 
-  function openPage(path: string) {
+  function openPage(path: string, state?: { phoneLibrarySearch: string }) {
     cancelChannelNavigation();
-    navigate(path, { replace: isAndroidApp() && !navigation.isHome });
+    navigate(path, { replace: isAndroidApp() && !navigation.isHome, state });
     setMobileNavigationOpen(false);
     setSearchOpen(false);
     setWritingPanel(null);
@@ -334,11 +424,21 @@ export function WorkspaceShell({
     noteId,
     threadId,
     replyId,
+    returnToFiles,
   }: NoteTarget) {
     void channelNavigation.open(
       { workspaceId, channelId, noteId, threadId, replyId },
       () => {
-        openPage(`/w/${workspaceId}/c/${channelId}?note=${noteId}`);
+        const path = `/w/${workspaceId}/c/${channelId}`;
+        const fromLibrary =
+          phone &&
+          returnToFiles &&
+          location.pathname === path &&
+          new URLSearchParams(location.search).get("view") === "files";
+        openPage(
+          `${path}?note=${noteId}`,
+          fromLibrary ? { phoneLibrarySearch: location.search } : undefined,
+        );
         setTargetNote(null);
         if (threadId)
           setWriting({
@@ -353,6 +453,8 @@ export function WorkspaceShell({
 
   function openTracking(tab: TrackingSection | null) {
     setTemplateSettings(false);
+    setAiSettings(false);
+    setLinkedSettings(null);
     cancelChannelNavigation();
     setTrackingSection(tab);
     setSettingsOpen(true);
@@ -407,9 +509,6 @@ export function WorkspaceShell({
     if (isMobileLayout()) setSearchOpen(false);
   }
 
-  const activeWriting =
-    writing?.channelId === navigation.channel?.id ? writing : null;
-
   const shell: ShellContext = {
     navigation,
     channelNavigation,
@@ -441,6 +540,7 @@ export function WorkspaceShell({
       >
         {mobileNavigationOpen && (
           <button
+            ref={drawerDismiss}
             className="mobile-scrim"
             aria-label="Close navigation"
             onClick={closeNavigation}
@@ -541,7 +641,10 @@ export function WorkspaceShell({
         <main
           className={`main-panel ${desktopSettings ? "saved-page" : ""}`}
           inert={
-            desktopSettings || (phone && mobileNavigationOpen) || undefined
+            desktopSettings ||
+            drawerOpen ||
+            (phone && !!activeWriting) ||
+            undefined
           }
         >
           {offline && (
@@ -570,7 +673,7 @@ export function WorkspaceShell({
                 setWritingPanel({ ...activeWriting, targetId: undefined })
               }
               channel={navigation.channel}
-              onClose={() => setWritingPanel(null)}
+              onClose={closeWriting}
             />
           ) : (
             <JournalSidebar
@@ -580,7 +683,7 @@ export function WorkspaceShell({
                 setWritingPanel({ ...activeWriting, id, editing: false })
               }
               editing={activeWriting.editing ?? false}
-              onClose={() => setWritingPanel(null)}
+              onClose={closeWriting}
             />
           ))}
 
@@ -604,8 +707,16 @@ export function WorkspaceShell({
         )}
         <ConfirmDialog
           open={pendingSettingsNavigation !== null}
-          title="Discard unsaved template changes?"
-          description="Your saved template will stay as it was."
+          title={
+            phone
+              ? "Discard unsaved changes?"
+              : "Discard unsaved template changes?"
+          }
+          description={
+            phone
+              ? "Your saved settings will stay as they were."
+              : "Your saved template will stay as it was."
+          }
           keepLabel="Keep editing"
           confirmLabel="Discard changes"
           onClose={() => setPendingSettingsNavigation(null)}
@@ -626,16 +737,11 @@ export function WorkspaceShell({
           )}
           {mobileLayout && (settingsOpen || settingsPath) && (
             <SettingsDialog
+              phone={phone}
+              guardNavigation={guardSettingsNavigation}
               initialTab={
                 (settingsPath?.split("/")[2] as SettingsSection | undefined) ??
-                linkedSettings ??
-                (aiSettings
-                  ? "ai"
-                  : templateSettings
-                    ? "templates"
-                    : trackingSection
-                      ? "tracking"
-                      : "appearance")
+                requestedSettings
               }
               trackingSection={trackingSection ?? undefined}
               onClose={() => {
@@ -643,7 +749,9 @@ export function WorkspaceShell({
                   navigate(`${location.pathname}${location.search}`);
                 setSettingsOpen(false);
                 setAiSettings(false);
+                setTemplateSettings(false);
                 setLinkedSettings(null);
+                setTrackingSection(null);
               }}
             />
           )}

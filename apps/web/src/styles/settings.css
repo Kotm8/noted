@@ -41,6 +41,85 @@
   overflow-y: auto;
   padding: 0 6px 28px 0;
 }
+.modal-content.phone-settings {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-main);
+  box-shadow: none;
+  transform: none;
+}
+.phone-settings .modal-page-header {
+  position: relative;
+  flex-shrink: 0;
+  padding-inline: 8px 14px;
+}
+.phone-settings .modal-page-header .icon-button {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+.phone-settings-content {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 14px max(24px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.phone-settings-directory {
+  padding-top: 4px;
+}
+.phone-settings-directory section + section {
+  margin-top: 16px;
+}
+.phone-settings-directory h2 {
+  margin: 14px 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+.phone-settings-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  font-size: var(--font-base);
+}
+.phone-settings-row:active,
+.phone-settings-row:focus-visible {
+  background: var(--surface-selected);
+}
+.phone-settings-row > svg,
+.phone-settings-row small {
+  color: var(--text-muted);
+}
+.phone-settings-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--font-sm);
+  line-height: 1.35;
+}
+.phone-settings-content > .settings-panel > h2:first-child,
+.phone-settings-content > .finance-settings > h2:first-child,
+.phone-settings-content .ai-prompts-heading h2,
+.phone-settings-content .template-section-heading h2,
+.phone-settings-content .saved-meals-heading h2 {
+  display: none;
+}
 .settings-navigation button {
   display: flex;
   align-items: center;

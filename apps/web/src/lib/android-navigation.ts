@@ -5,6 +5,7 @@ import { androidPilot, isAndroidPilot } from "./android-pilot";
 type Layer = { id: string; path: string; close: () => void };
 const layers: Layer[] = [];
 const pilotLayers: (() => void)[] = [];
+let pilotRouteBack: (() => boolean) | undefined;
 let ignoredPops = 0;
 let previousPath = window.location.pathname;
 
@@ -59,10 +60,12 @@ export function initializeAndroidNavigation() {
     initializeComposerKeyboard();
     window.addEventListener("noted:android-back", (event) => {
       const close = pilotLayers.at(-1);
-      if (!close) return;
-      event.preventDefault();
-      close();
+      if (close) {
+        event.preventDefault();
+        close();
+      } else if (pilotRouteBack?.()) event.preventDefault();
     });
+    return;
   }
   if (window.history.state?.idx == null && window.location.pathname !== "/") {
     const destination = window.location.href;
@@ -94,6 +97,17 @@ export function initializeAndroidNavigation() {
 
 export function syncAndroidRoute(path: string) {
   previousPath = path;
+}
+
+export function useAndroidRouteBack(enabled: boolean, onBack: () => boolean) {
+  const back = useEffectEvent(onBack);
+  useLayoutEffect(() => {
+    if (!enabled || !isAndroidPilot) return;
+    pilotRouteBack = () => back();
+    return () => {
+      pilotRouteBack = undefined;
+    };
+  }, [enabled]);
 }
 
 export function useAndroidBackLayer(open: boolean, onClose: () => void) {

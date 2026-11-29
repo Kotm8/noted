@@ -7,13 +7,9 @@ import { devicesApi, type Device, type InstallJob } from "./api";
 
 const RETRY_SECONDS = 5;
 const stages = [
-  ["download", "Downloading from GitHub", "The release matching your server"],
-  ["install", "Installing", "Your data on the device is kept"],
-  [
-    "cleanup",
-    "Removing the downloaded file",
-    "The temporary folder is cleaned up",
-  ],
+  ["download", "Downloading from GitHub"],
+  ["install", "Installing"],
+  ["cleanup", "Removing the downloaded file"],
 ] as const;
 
 function Unreachable({
@@ -213,7 +209,7 @@ export function InstallDialog({
       ) : (
         <>
           <ol className="device-progress">
-            {stages.map(([stage, title, detail], index) => {
+            {stages.map(([stage, title], index) => {
               const state =
                 done || index < current
                   ? "done"
@@ -231,7 +227,6 @@ export function InstallDialog({
                   </span>
                   <span>
                     {stage === "install" ? `${title} on ${device.name}` : title}
-                    <small>{detail}</small>
                     {stage === "download" && state === "active" && (
                       <span className="device-bar">
                         <i style={{ width: `${job?.progress ?? 0}%` }} />

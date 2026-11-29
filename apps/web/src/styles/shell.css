@@ -415,6 +415,14 @@
   background: var(--surface-main);
 }
 
+.channel-view-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .channel-header {
   display: flex;
   align-items: center;

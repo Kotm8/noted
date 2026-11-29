@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { request, ApiError } from "../../../lib/http";
 import { useTracking } from "../../time-tracking/use-tracking";
@@ -100,7 +100,7 @@ export function useSharedAssistant() {
   // The text each message had when it was attached, to apply rewrites safely and undo them.
   const originals = useRef(new Map<string, string>(saved?.originals ?? []));
   const [focusRequest, setFocusRequest] = useState(0);
-  const restored = useRef(Boolean(saved?.turns?.length));
+  const openedDay = useRef<string | null>(saved?.day ?? null);
   const chats = useQuery({
     queryKey: ["assistant-chats"],
     queryFn: () => request<ChatSummary[]>("/ai/assistant/chats"),
@@ -136,6 +136,7 @@ export function useSharedAssistant() {
       localStorage.setItem(
         storageKey,
         JSON.stringify({
+          day: openedDay.current,
           prompt,
           turns: turns.slice(-40),
           chatId,
@@ -190,36 +191,39 @@ export function useSharedAssistant() {
     setTurnId(null);
     setApplied(false);
     setSources([]);
+    setStreaming(null);
     setError("");
     setAttached(null);
     setActionResults([]);
     setRecordsApplied(false);
-    restored.current = true;
     setLoadingChat(false);
     setSelected(new Set());
     setRetryPending(false);
     setPrompt("");
-    originals.current.clear();
+    originals.current = new Map();
     setPictures((current) => {
       current.forEach((picture) => URL.revokeObjectURL(picture.preview));
       return [];
     });
   }, [cancel]);
 
-  const board = useQuery({
-    queryKey: [
-      "schedule",
-      "assistant",
-      scope?.start,
-      scope?.end,
-      scope?.timezone,
-    ],
-    queryFn: () =>
-      scheduleApi.board(
-        wallTime(scope!.start, 0, scope!.timezone),
-        wallTime(addDays(scope!.end, 1), 0, scope!.timezone),
+  const ranges = [
+    ...new Map(
+      (proposal?.plans ?? []).map(
+        ({ fields }) => [`${fields.date}:${fields.timezone}`, fields] as const,
       ),
-    enabled: open && Boolean(scope) && scope!.end >= scope!.start,
+    ).values(),
+  ];
+  const boards = useQueries({
+    queries: ranges.map(({ date, timezone }) => ({
+      queryKey: ["schedule", "assistant", date, timezone],
+      queryFn: () =>
+        scheduleApi.board(
+          wallTime(date, 0, timezone),
+          wallTime(addDays(date, 1), 0, timezone),
+        ),
+      enabled: open && !applied,
+    })),
   });
   const previews: PreviewPlan[] = useMemo(
     () =>
@@ -232,11 +236,12 @@ export function useSharedAssistant() {
       })),
     [proposal, selected],
   );
-  const contextPlans = useMemo(() => {
-    const edits = (proposal?.plans ?? []).filter(
-      (change, index) => change.id && selected.has(`plan-${index}`),
-    );
-    return (board.data?.plans ?? []).filter(
+  const edits = (proposal?.plans ?? []).filter(
+    (change, index) => change.id && selected.has(`plan-${index}`),
+  );
+  const contextPlans = boards
+    .flatMap((board) => board.data?.plans ?? [])
+    .filter(
       (plan) =>
         !edits.some(
           (change) =>
@@ -245,53 +250,75 @@ export function useSharedAssistant() {
               change.occurrence_date === plan.occurrence_date),
         ),
     );
-  }, [board.data, proposal, selected]);
-  const conflicts =
-    scope && !applied
-      ? proposalConflicts(
-          previews.filter((plan) => plan.selected),
-          contextPlans,
-          scope,
-          new Set(
-            (tracking.activities.data ?? [])
-              .filter((item) => !item.archived)
-              .map((item) => item.id),
-          ),
-          Date.now(),
-        )
-      : new Map<string, string>();
+  const activeIds = new Set(
+    (tracking.activities.data ?? [])
+      .filter((item) => !item.archived)
+      .map((item) => item.id),
+  );
+  const conflicts = new Map<string, string>();
+  if (!applied) {
+    for (const { date, timezone } of ranges) {
+      const candidates = previews.filter(
+        (plan, index) =>
+          plan.selected &&
+          plan.date === date &&
+          proposal?.plans[index].fields.timezone === timezone,
+      );
+      for (const [id, reason] of proposalConflicts(
+        candidates,
+        contextPlans,
+        {
+          start: date,
+          end: date,
+          timezone,
+          start_minute: 0,
+          end_minute: 1440,
+        },
+        activeIds,
+        Number.NEGATIVE_INFINITY,
+      ))
+        conflicts.set(id, reason);
+    }
+  }
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
-    const reveal = () => {
+    const reveal = (fresh = false) => {
       const preferences = tracking.tracker.data?.preferences;
+      const timezone =
+        preferences?.timezone ??
+        Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const today = zonedParts(Date.now(), timezone).date;
+      const newDay = openedDay.current !== today;
+      if (newDay || fresh) newChat();
+      openedDay.current = today;
       if (preferences) {
-        const today = zonedParts(Date.now(), preferences.timezone).date;
-        setScope(
-          (current) =>
-            current ?? {
-              start: today,
-              end: addDays(today, 6),
-              timezone: preferences.timezone,
-              start_minute: preferences.start_minute,
-              end_minute: preferences.end_minute,
-            },
+        setScope((current) =>
+          current && !newDay && !fresh
+            ? current
+            : {
+                start: today,
+                end: addDays(today, 6),
+                timezone,
+                start_minute: preferences.start_minute,
+                end_minute: preferences.end_minute,
+              },
         );
-      }
+      } else if (newDay || fresh) setScope(null);
       setOpen(true);
     };
+    const open = () => reveal();
     const attach = (event: Event) => {
       const detail = (event as CustomEvent<AttachedMessages>).detail;
-      newChat();
+      reveal(true);
       for (const note of detail.notes)
         originals.current.set(note.id, note.content);
       setAttached(detail);
-      reveal();
       setFocusRequest((value) => value + 1);
     };
-    window.addEventListener("noted:assistant-open", reveal);
+    window.addEventListener("noted:assistant-open", open);
     window.addEventListener("noted:assistant-attach", attach);
     return () => {
-      window.removeEventListener("noted:assistant-open", reveal);
+      window.removeEventListener("noted:assistant-open", open);
       window.removeEventListener("noted:assistant-attach", attach);
     };
   }, [tracking.tracker.data?.preferences, newChat]);
@@ -345,15 +372,6 @@ export function useSharedAssistant() {
       toast.error((error as Error).message);
     }
   }
-  // Opening the assistant picks up the most recent chat, so a reload or another device
-  // continues where the owner left off.
-  useEffect(() => {
-    if (!open || restored.current || !chats.data) return;
-    restored.current = true;
-    if (chats.data[0] && !turns.length) void openChat(chats.data[0].id);
-    // openChat is stable enough for a one-time restore.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, chats.data]);
   async function addPictures(files: Iterable<File>) {
     const chosen = Array.from(files)
       .filter((file) => file.type.startsWith("image/"))
@@ -488,6 +506,7 @@ export function useSharedAssistant() {
       await runAi(
         {
           ...nextScope,
+          any_date: true,
           instructions: saved ? "" : question,
           history,
           proposals: [],
@@ -555,33 +574,39 @@ export function useSharedAssistant() {
     }
   }
   /** Saves the ticked rewrites as ordinary edits, so each message keeps its old text in History. */
-  async function applyRewrites(changes: { id: string; text: string }[]) {
+  async function applyRewrites(
+    changes: { id: string; text: string }[],
+    isCurrent: () => boolean,
+  ) {
+    const previous = originals.current;
     const done: { id: string; before?: string; after: string }[] = [];
     for (const change of changes) {
-      const before = originals.current.get(change.id);
+      const before = previous.get(change.id);
       if (before === change.text) continue;
       const index =
         proposal?.rewrites?.findIndex((item) => item.id === change.id) ?? 0;
       const key = `rewrite-${index}`;
       try {
         await notesApi.update(change.id, change.text, before);
-        setActionResults((items) => [
-          ...items.filter((item) => item.key !== key),
-          { key, ok: true, label: `Message ${index + 1}` },
-        ]);
+        if (isCurrent())
+          setActionResults((items) => [
+            ...items.filter((item) => item.key !== key),
+            { key, ok: true, label: `Message ${index + 1}` },
+          ]);
       } catch (error) {
-        setActionResults((items) => [
-          ...items.filter((item) => item.key !== key),
-          {
-            key,
-            ok: false,
-            error: (error as Error).message,
-            label: `Message ${index + 1}`,
-          },
-        ]);
+        if (isCurrent())
+          setActionResults((items) => [
+            ...items.filter((item) => item.key !== key),
+            {
+              key,
+              ok: false,
+              error: (error as Error).message,
+              label: `Message ${index + 1}`,
+            },
+          ]);
         throw error;
       }
-      originals.current.set(change.id, change.text);
+      previous.set(change.id, change.text);
       done.push({ id: change.id, before, after: change.text });
     }
     if (!done.length) return 0;
@@ -606,7 +631,7 @@ export function useSharedAssistant() {
                 )
                   .then(() => {
                     for (const item of undoable)
-                      originals.current.set(item.id, item.before!);
+                      previous.set(item.id, item.before!);
                     return client.invalidateQueries({ queryKey: ["notes"] });
                   })
                   .catch((error: Error) => toast.error(error.message)),
@@ -642,6 +667,7 @@ export function useSharedAssistant() {
     );
     const body = {
       ...scope,
+      any_date: true,
       explanation: proposal.explanation,
       habits: proposal.habits.filter((_, i) => selected.has(`habit-${i}`)),
       plans: proposal.plans.filter((_, i) => selected.has(`plan-${i}`)),
@@ -665,10 +691,14 @@ export function useSharedAssistant() {
     const key = JSON.stringify({ body, posts, deletions });
     if (attempt.current.key !== key)
       attempt.current = { key, id: crypto.randomUUID() };
+    const requestId = attempt.current.id;
+    const chatGeneration = generation.current;
+    const isCurrent = () => generation.current === chatGeneration;
     setApplying(true);
     setError("");
     try {
-      if (rewrites.length && !recordsApplied) await applyRewrites(rewrites);
+      if (rewrites.length && !recordsApplied)
+        await applyRewrites(rewrites, isCurrent);
       const saved =
         !recordsApplied &&
         (records || (turnId && !posts.length && !deletions.length))
@@ -677,12 +707,12 @@ export function useSharedAssistant() {
               "POST",
               {
                 ...body,
-                request_id: attempt.current.id,
+                request_id: requestId,
                 turn_id: posts.length || deletions.length ? null : turnId,
               },
             )
           : {};
-      setRecordsApplied(true);
+      if (isCurrent()) setRecordsApplied(true);
       if (posts.length || deletions.length) {
         const outcome = await request<{ results: ActionResult[] }>(
           "/ai/assistant/apply-actions",
@@ -691,27 +721,29 @@ export function useSharedAssistant() {
             posts,
             deletions,
             confirmed,
-            request_id: attempt.current.id,
+            request_id: requestId,
             turn_id: turnId,
           },
         );
-        setActionResults((items) => [
-          ...items.filter((item) => item.key.startsWith("rewrite-")),
-          ...outcome.results,
-        ]);
-        setTurns((items) =>
-          items.map((item, index) =>
-            index === items.length - 1
-              ? {
-                  ...item,
-                  proposal: {
-                    ...item.proposal!,
-                    action_results: outcome.results,
-                  },
-                }
-              : item,
-          ),
-        );
+        if (isCurrent())
+          setActionResults((items) => [
+            ...items.filter((item) => item.key.startsWith("rewrite-")),
+            ...outcome.results,
+          ]);
+        if (isCurrent())
+          setTurns((items) =>
+            items.map((item, index) =>
+              index === items.length - 1
+                ? {
+                    ...item,
+                    proposal: {
+                      ...item.proposal!,
+                      action_results: outcome.results,
+                    },
+                  }
+                : item,
+            ),
+          );
         await Promise.all(
           [
             "notes",
@@ -723,22 +755,26 @@ export function useSharedAssistant() {
           ].map((key) => client.invalidateQueries({ queryKey: [key] })),
         );
         if (outcome.results.some((item) => !item.ok)) {
-          setError(
-            `${outcome.results.filter((item) => item.ok).length} actions completed. Review the failed actions below.`,
-          );
-          setRetryPending(true);
+          if (isCurrent()) {
+            setError(
+              `${outcome.results.filter((item) => item.ok).length} actions completed. Review the failed actions below.`,
+            );
+            setRetryPending(true);
+          }
           return;
         }
       }
-      setApplied(true);
-      setTurns((items) =>
-        items.map((item, index) =>
-          index === items.length - 1 && item.role === "assistant"
-            ? { ...item, applied: true }
-            : item,
-        ),
-      );
-      setRetryPending(false);
+      if (isCurrent()) {
+        setApplied(true);
+        setTurns((items) =>
+          items.map((item, index) =>
+            index === items.length - 1 && item.role === "assistant"
+              ? { ...item, applied: true }
+              : item,
+          ),
+        );
+        setRetryPending(false);
+      }
       await Promise.all([
         client.invalidateQueries({ queryKey: ["habits"] }),
         client.invalidateQueries({ queryKey: ["schedule"] }),
@@ -752,10 +788,12 @@ export function useSharedAssistant() {
       if (records) toast.success("Changes applied");
       void makePictures(saved.pictures ?? []);
     } catch (error) {
-      setError(
-        `${rewrites.length ? "Any completed rewrites remain saved. " : ""}${(error as Error).message}`,
-      );
-      setRetryPending(!(error instanceof ApiError) || error.status >= 500);
+      if (isCurrent()) {
+        setError(
+          `${rewrites.length ? "Any completed rewrites remain saved. " : ""}${(error as Error).message}`,
+        );
+        setRetryPending(!(error instanceof ApiError) || error.status >= 500);
+      } else toast.error((error as Error).message);
     } finally {
       await Promise.all(
         ["notes", "thread", "journals", "schedule", "nutrition", "habits"].map(
@@ -831,13 +869,6 @@ export function useSharedAssistant() {
     stage,
     sources,
     scope,
-    setScope: (next: CalendarScope) => {
-      if (retryPending) return;
-      cancel();
-      setScope(next);
-      setProposal(null);
-      setApplied(false);
-    },
     ask,
     cancel,
     apply,
@@ -857,7 +888,13 @@ export function useSharedAssistant() {
         previews[index],
         previews.filter((item) => item.selected),
         contextPlans,
-        scope,
+        {
+          ...scope,
+          start: previews[index].date,
+          end: previews[index].date,
+          timezone: proposal!.plans[index].fields.timezone,
+        },
+        Number.NEGATIVE_INFINITY,
       );
       if (!gap) {
         setError("No free gap in the selected hours. Choose another day.");

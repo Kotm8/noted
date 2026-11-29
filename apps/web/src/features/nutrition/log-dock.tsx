@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../lib/keyboard";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Camera, ImagePlus, LoaderCircle, X } from "lucide-react";
@@ -352,7 +353,7 @@ export function LogDock({
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
-                !event.nativeEvent.isComposing
+                !isComposingKey(event.nativeEvent)
               ) {
                 event.preventDefault();
                 send();

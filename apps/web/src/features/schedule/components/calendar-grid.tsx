@@ -29,6 +29,7 @@ import type {
 
 import { ReminderFlags } from "./reminder-flags";
 import { DayTemplatePicker } from "../../templates/components/day-template-picker";
+import type { DayTemplate } from "../../templates/types";
 import type { PreviewPlan } from "../../ai/calendar/types";
 import { isDayOff } from "../../time-tracking/work-schedule";
 
@@ -63,6 +64,7 @@ function segments(start: string, end: string, date: string, timezone: string) {
 
 export interface GridProps {
   days: string[];
+  defaultTemplates?: Map<number, DayTemplate>;
   /** Days whose week is still loading, so empty rows aren't shown as empty. */
   loading?: Set<string>;
   selected: string;
@@ -172,6 +174,7 @@ function CalendarGridView(props: GridProps) {
                 <DayTemplatePicker
                   date={date}
                   timezone={preferences.timezone}
+                  defaultTemplate={props.defaultTemplates?.get(index % 7)}
                 />
               </div>
               <CalendarTracks {...props} date={date} />

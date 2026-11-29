@@ -1,6 +1,7 @@
 import { ComicHalftone } from "../../components/ui/comic-halftone";
 import { useAssistant } from "../ai/assistant/context";
 import { AssistantButton } from "../ai/assistant/assistant-button";
+import { isAndroidPilot } from "../../lib/android-pilot";
 import { liveInterval } from "../../lib/live";
 import { useMobileLayout } from "../../lib/layout";
 import {
@@ -61,6 +62,7 @@ import { useScheduleGestures } from "./use-schedule-gestures";
 import { useScheduleHistory } from "./use-schedule-history";
 import { SaveDayTemplate } from "../templates/components/save-day-template";
 import { DayTemplatePicker } from "../templates/components/day-template-picker";
+import { templatesApi, useDayTemplates } from "../templates/api";
 import type { DragValues } from "./use-schedule-gestures";
 import { useAiStatus } from "../ai/queries";
 import { useCalendarPlanner } from "../ai/calendar/use-calendar-planner";
@@ -169,6 +171,41 @@ export function ScheduleBoard({
   const history = useScheduleHistory();
   const writes = useScheduleWrites(history);
   const ai = useAiStatus();
+  const weekdayTemplates = preferences.weekday_templates;
+  const hasDefaults = Boolean(Object.keys(weekdayTemplates ?? {}).length);
+  const templateList = useDayTemplates(hasDefaults);
+  const defaultTemplates = useMemo(
+    () =>
+      new Map(
+        Object.entries(weekdayTemplates ?? {}).flatMap(([day, id]) => {
+          const template = templateList.data?.find((item) => item.id === id);
+          return template ? [[Number(day), template] as const] : [];
+        }),
+      ),
+    [templateList.data, weekdayTemplates],
+  );
+  const defaultStart = mode === "week" ? visibleWeek : date;
+  const defaultEnd = mode === "week" ? addDays(visibleWeek, 6) : date;
+  useEffect(() => {
+    if (
+      !hasDefaults ||
+      defaultEnd < zonedParts(Date.now(), preferences.timezone).date
+    )
+      return;
+    void templatesApi
+      .applyDefaults(defaultStart, defaultEnd)
+      .then(({ added }) => {
+        if (added) return client.invalidateQueries({ queryKey: ["schedule"] });
+      })
+      .catch(() => undefined);
+  }, [
+    client,
+    defaultEnd,
+    defaultStart,
+    hasDefaults,
+    weekdayTemplates,
+    preferences.timezone,
+  ]);
   const [proposalEditor, setProposalEditor] = useState<{
     plan: PreviewPlan;
     anchor: DOMRect;
@@ -578,13 +615,15 @@ export function ScheduleBoard({
           </div>
           <div className="header-actions">
             <AssistantButton />
-            <button
-              className="icon-button"
-              aria-label="Time tracking settings"
-              onClick={onSettings}
-            >
-              <Settings size={18} />
-            </button>
+            {!(isAndroidPilot && mobile) && (
+              <button
+                className="icon-button"
+                aria-label="Time tracking settings"
+                onClick={onSettings}
+              >
+                <Settings size={18} />
+              </button>
+            )}
           </div>
         </header>
         <div
@@ -650,6 +689,7 @@ export function ScheduleBoard({
                 <DayTemplatePicker
                   date={date}
                   timezone={preferences.timezone}
+                  defaultTemplate={defaultTemplates.get(weekday(date))}
                 />
               )}
               <div className="schedule-view-switch" aria-label="Calendar view">
@@ -813,6 +853,7 @@ export function ScheduleBoard({
               {mode === "week" && <div ref={topEdge} aria-hidden="true" />}
               <CalendarGrid
                 days={days}
+                defaultTemplates={defaultTemplates}
                 loading={loading}
                 selected={date}
                 mode={mode}

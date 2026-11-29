@@ -31,14 +31,16 @@ export function useDraft(channelId: string) {
   const [ready, setReady] = useState(!pilotKey);
   const [saved, setSaved] = useState(draft);
   const scheduled = useRef<string | null>(null);
+  const loadedKey = useRef<string | null>(null);
   const writes = useRef(Promise.resolve());
 
   useEffect(() => {
-    if (!pilotKey) return;
+    if (!pilotKey || loadedKey.current === pilotKey) return;
     let active = true;
     void readDraftText(pilotKey).then(
       (value) => {
         if (!active) return;
+        loadedKey.current = pilotKey;
         const text = value ?? readStoredValue(storageKey) ?? "";
         scheduled.current = value ?? "";
         setDraft(text);

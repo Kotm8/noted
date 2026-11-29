@@ -35,6 +35,31 @@ async function signIn(page: Page) {
   await expect(page.locator(".app-shell")).toBeVisible();
 }
 
+test("Ask AI keeps today's draft and opens an empty chat the next day", async ({
+  page,
+}) => {
+  await signIn(page);
+  const opened = new Date();
+  await page.clock.setFixedTime(opened);
+  const ask = page.getByRole("button", { name: "Ask AI", exact: true });
+  const panel = page.getByRole("complementary", { name: "AI assistant" });
+  const input = panel.getByRole("textbox", { name: "Message assistant" });
+  await ask.click();
+  await expect(panel.getByLabel("AI start date")).toHaveCount(0);
+  await expect(panel.getByLabel("AI end date")).toHaveCount(0);
+  await input.fill("A draft from this afternoon");
+  await panel.getByRole("button", { name: "Close assistant" }).click();
+  await ask.click();
+  await expect(input).toHaveValue("A draft from this afternoon");
+  await panel.getByRole("button", { name: "Close assistant" }).click();
+  await page.clock.setFixedTime(new Date(opened.getTime() + 86_400_000));
+  await ask.click();
+  await expect(input).toHaveValue("");
+  await expect(
+    panel.getByRole("button", { name: "Earlier chats" }),
+  ).toBeVisible();
+});
+
 test("assistant keeps drafts and reviewed posts after closing and reload, resizes, and posts only on Apply", async ({
   page,
   context,

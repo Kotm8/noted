@@ -1,6 +1,6 @@
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAndroidBackLayer } from "../../lib/android-navigation";
 
 export function Select({
@@ -15,12 +15,18 @@ export function Select({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const valueId = useId();
   useAndroidBackLayer(open, () => setOpen(false));
   return (
     <Dropdown.Root modal={false} open={open} onOpenChange={setOpen}>
       <Dropdown.Trigger asChild>
-        <button type="button" className="select-trigger" aria-label={label}>
-          <span>
+        <button
+          type="button"
+          className="select-trigger"
+          aria-label={label}
+          aria-describedby={valueId}
+        >
+          <span id={valueId}>
             {options.find((option) => option.value === value)?.label ?? value}
           </span>
           <ChevronDown size={15} />

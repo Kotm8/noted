@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import { caretPosition } from "../../../lib/caret";
+import { isComposingKey } from "../../../lib/keyboard";
 import { applyEdit } from "../../../lib/list-editing";
 import { ChannelIcon } from "../../workspaces/components/channel-icon";
 import type { Channel } from "../../workspaces/types";
@@ -64,7 +65,7 @@ export function useMentionPicker(
 
   /** Returns true when the picker handled the key. */
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
-    if (!suggestions.length || event.nativeEvent.isComposing) return false;
+    if (!suggestions.length || isComposingKey(event.nativeEvent)) return false;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActive((highlighted + step + suggestions.length) % suggestions.length);

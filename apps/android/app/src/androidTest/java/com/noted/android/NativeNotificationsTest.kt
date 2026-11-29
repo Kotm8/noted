@@ -208,6 +208,7 @@ class NativeNotificationsTest {
         payload
             .put("kind", "plan")
             .put("promptId", id)
+            .put("alertAt", 1000L)
             .put("plannedStart", "2026-10-19T12:00:00Z")
             .put("timezone", "UTC")
         PushNotifications.show(context, origin, payload)
@@ -220,6 +221,23 @@ class NativeNotificationsTest {
             planned.actions.map { it.title.toString() },
         )
         assertEquals("reason", planned.actions[1].remoteInputs.single().resultKey)
+        payload.put("alertAt", 121000L).put("title", "Repeated activity prompt")
+        PushNotifications.show(context, origin, payload)
+        waitFor("The same prompt revision did not accept a newer alert.") {
+            manager.activeNotifications.singleOrNull()?.notification?.extras
+                ?.getLong("noted_alert_at") == 121000L
+        }
+        val repeated = manager.activeNotifications.single().notification
+        assertEquals(0, repeated.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE)
+        payload.put("title", "Duplicate alert")
+        PushNotifications.show(context, origin, payload)
+        payload.put("alertAt", 1000L)
+        PushNotifications.show(context, origin, payload)
+        assertEquals(
+            "Repeated activity prompt",
+            manager.activeNotifications.single().notification.extras
+                .getString(android.app.Notification.EXTRA_TITLE),
+        )
         payload.put("phase", "end").put("plannedEnd", "2026-10-19T13:00:00Z").put("revision", 2)
         PushNotifications.show(context, origin, payload)
         waitFor("The end-of-activity notification was not posted.") {

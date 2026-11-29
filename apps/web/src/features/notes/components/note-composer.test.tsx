@@ -102,7 +102,7 @@ describe("NoteComposer", () => {
     );
   });
 
-  it("keeps Shift+Enter and IME composition from sending", () => {
+  it("keeps Shift+Enter and IME confirmation from sending", () => {
     const onSend = vi.fn();
     render(
       <NoteComposer
@@ -116,6 +116,7 @@ describe("NoteComposer", () => {
     fireEvent.change(input, { target: { value: "A multiline note" } });
     fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(onSend).not.toHaveBeenCalled();
   });
 

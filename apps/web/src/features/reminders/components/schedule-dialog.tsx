@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../../lib/keyboard";
 import { useRef, useState } from "react";
 import { Bell, Repeat2, Zap } from "lucide-react";
 import { Button } from "../../../components/ui/button";
@@ -145,7 +146,7 @@ export function ScheduleDialog({
         onKeyDown={(event) => {
           if (
             event.key === "Enter" &&
-            (event.repeat || event.nativeEvent.isComposing)
+            (event.repeat || isComposingKey(event.nativeEvent))
           )
             event.preventDefault();
         }}

@@ -56,6 +56,13 @@ test("the owner can organize, write, edit, and delete persistent notes", async (
   const emptyComposer = await composer.boundingBox();
   expect(emptyComposer?.height).toBeGreaterThanOrEqual(30);
   expect(emptyComposer?.height).toBeLessThanOrEqual(44);
+  await composer.fill("A long draft\n".repeat(40));
+  expect((await composer.boundingBox())!.height).toBeLessThanOrEqual(220);
+  expect(
+    await composer.evaluate((input) => input.scrollHeight),
+  ).toBeGreaterThan(220);
+  await composer.clear();
+  expect((await composer.boundingBox())!.height).toEqual(emptyComposer!.height);
   await composer.fill(
     "**Keep small thoughts.**\n\n```python\nprint('Привет, мир')\n```\n\n- An idea\n- A useful snippet",
   );
@@ -176,7 +183,15 @@ test("the owner can organize, write, edit, and delete persistent notes", async (
   await expect(page.locator(".note")).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawerOpener = page.getByRole("button", { name: "Open navigation" });
+  await drawerOpener.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Close navigation" }),
+  ).toBeFocused();
+  await expect(page.locator(".main-panel")).toHaveAttribute("inert", "");
+  await page.keyboard.press("Escape");
+  await expect(drawerOpener).toBeFocused();
+  await drawerOpener.click();
   await page.getByRole("button", { name: "python", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "Message python" }),

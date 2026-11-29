@@ -16,6 +16,7 @@ import { SavedFoods } from "./saved-foods/saved-foods";
 import { Button } from "../../components/ui/button";
 import { AssistantButton } from "../ai/assistant/assistant-button";
 import { Notice } from "../../components/ui/notice";
+import { TabList } from "../../components/ui/tab-list";
 import { liveInterval } from "../../lib/live";
 import { isAndroidPilot } from "../../lib/android-pilot";
 import { useMobileLayout } from "../../lib/layout";
@@ -30,6 +31,11 @@ import { PhoneNutritionDiary } from "./phone-nutrition-diary";
 import { NutritionSetup } from "./setup";
 import { SidePanels } from "./side-panels";
 import { SLOTS, kcal, totals } from "./types";
+
+const nutritionViews = [
+  { value: "diary", label: "Diary" },
+  { value: "saved", label: "Saved foods" },
+] as const;
 
 export function NutritionPage() {
   const shell = useWorkspaceShell();
@@ -248,34 +254,17 @@ export function NutritionPage() {
   return (
     <>
       {header}
-      <div
+      <TabList
+        id="nutrition"
         className={
           phone ? "nutrition-tabs phone-nutrition-tabs" : "nutrition-tabs"
         }
-        role="tablist"
-        aria-label="Nutrition views"
-      >
-        <button
-          role="tab"
-          id="nutrition-diary-tab"
-          aria-controls="nutrition-diary-panel"
-          aria-selected={!savedTab}
-          disabled={foodBusy}
-          onClick={() => switchTab("diary")}
-        >
-          Diary
-        </button>
-        <button
-          role="tab"
-          id="nutrition-saved-tab"
-          aria-controls="nutrition-saved-panel"
-          aria-selected={savedTab}
-          disabled={foodBusy}
-          onClick={() => switchTab("saved")}
-        >
-          Saved foods
-        </button>
-      </div>
+        label="Nutrition views"
+        options={nutritionViews}
+        selected={savedTab ? "saved" : "diary"}
+        disabled={foodBusy}
+        onSelect={switchTab}
+      />
       {savedTab && (
         <div
           id="nutrition-saved-panel"

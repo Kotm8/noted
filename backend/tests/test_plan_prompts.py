@@ -1,12 +1,16 @@
+import json
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
-from app.schedule.prompts import service
+from app.schedule.prompts import delivery, service
 from app.schedule.prompts.models import PlanPrompt, PlanPromptEvent
+from app.worker import next_due
 from tests.conftest import API
 from tests.test_backups import export, upload
+from tests.test_reminders import subscribe
 
 NOW = datetime(2026, 10, 19, 12, tzinfo=UTC)
 
@@ -137,6 +141,57 @@ def test_default_notice_override_opt_out_and_deleted_plans(owner, monkeypatch):
         == 200
     )
     assert due(owner) == []
+
+
+def test_unanswered_activity_prompt_repeats_at_the_configured_interval(owner, db, app, monkeypatch):
+    now = NOW
+    monkeypatch.setattr(service, "utc_now", lambda: now)
+    monkeypatch.setattr(delivery, "utc_now", lambda: now)
+    reading = activity(owner, "Reading")
+    planned(owner, reading["id"])
+    subscribe(owner)
+    send = Mock(return_value="accepted")
+    monkeypatch.setattr("app.notifications.delivery.send_firebase", send)
+
+    def dispatch(at):
+        nonlocal now
+        now = at
+        delivery.dispatch_plan_prompts(
+            db.get_bind(), app.state.settings.app_origin, app.state.settings
+        )
+
+    dispatch(NOW)
+    prompt = due(owner)[0]
+    assert next_due(db.get_bind(), now) == NOW + timedelta(minutes=2)
+    dispatch(NOW + timedelta(seconds=119))
+    assert send.call_count == 1
+    dispatch(NOW + timedelta(minutes=2))
+    dispatch(now)
+    assert send.call_count == 2
+    original, repeated = [json.loads(call.args[3]) for call in send.call_args_list]
+    assert original["promptId"] == repeated["promptId"] == prompt["id"]
+    assert original["revision"] == repeated["revision"] == prompt["revision"]
+    assert repeated["alertAt"] - original["alertAt"] == 120000
+
+    settings = f"{API}/notifications/settings"
+    assert owner.put(settings, json={"plan_repeat_minutes": 5}).json()["plan_repeat_minutes"] == 5
+    dispatch(NOW + timedelta(minutes=6, seconds=59))
+    assert send.call_count == 2
+    dispatch(NOW + timedelta(minutes=7))
+    assert send.call_count == 3
+    assert act(owner, prompt, "delay", minutes=5, reason="Finishing up").status_code == 200
+    dispatch(NOW + timedelta(minutes=11, seconds=59))
+    assert send.call_count == 3
+    dispatch(NOW + timedelta(minutes=12))
+    assert send.call_count == 4
+
+    assert owner.put(settings, json={"plan_repeat_minutes": 0}).status_code == 200
+    dispatch(NOW + timedelta(minutes=20))
+    assert send.call_count == 4
+    assert owner.put(settings, json={"plan_repeat_minutes": 2}).status_code == 200
+    assert act(owner, due(owner)[0], "start").status_code == 200
+    dispatch(NOW + timedelta(minutes=22))
+    assert send.call_count == 4
 
 
 def test_recurring_plan_has_one_prompt_per_occurrence_and_supersedes_missed_days(

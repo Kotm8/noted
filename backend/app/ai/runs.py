@@ -105,6 +105,7 @@ class Prepared(BaseModel):
     history: list[dict[str, str]] = Field(default_factory=list)
     extended_settings: bool = True
     calendar: CalendarScope | None = None
+    assistant_any_date: bool = False
     activity_ids: list[UUID] = Field(default_factory=list)
     chat_id: UUID | None = None
     memory: bool = False
@@ -337,9 +338,19 @@ class RunService:
                 "blocks or none. Use notification defaults unless the user asks otherwise."
             ]
         if prepared.place == "assistant":
+            from app.ai.assistant.service import (
+                ANY_DATE_INSTRUCTIONS,
+                calendar_tool,
+            )
             from app.ai.assistant.service import INSTRUCTIONS as ASSISTANT_INSTRUCTIONS
 
             instructions = [ASSISTANT_INSTRUCTIONS, *prepared.extra_instructions]
+            if prepared.assistant_any_date:
+                instructions.append(ANY_DATE_INSTRUCTIONS)
+            else:
+                instructions.append(
+                    "Keep plans within selected dates and hours, in the future, without overlaps."
+                )
         if prepared.standing_note.strip():
             instructions.append(
                 f"The user's standing note, which always applies:\n{prepared.standing_note.strip()}"
@@ -364,6 +375,8 @@ class RunService:
                     self.engine, prepared.owner_id, prepared.chat_id, prepared.memory
                 ).tools()
                 tools += FinanceTools(self.engine, prepared.owner_id, self.storage).tools()
+                if prepared.assistant_any_date and prepared.calendar is not None:
+                    tools.append(calendar_tool(self.engine, prepared.owner_id, prepared.calendar))
         return Agent(
             self.model(prepared),
             output_type=output,

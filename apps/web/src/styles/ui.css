@@ -25,6 +25,12 @@ textarea::placeholder {
   color: var(--text-muted);
 }
 
+.auto-size-textarea {
+  width: 100%;
+  height: auto;
+  field-sizing: content;
+}
+
 input:focus,
 select:focus {
   border-color: var(--accent);

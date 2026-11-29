@@ -10,6 +10,17 @@ import { trackingApi } from "../api";
 import type { Tracker, TrackingPreferences } from "../types";
 import { defaultWorkSchedule } from "../work-schedule";
 import { WorkScheduleFields } from "./work-schedule-fields";
+import { useDayTemplates } from "../../templates/api";
+
+const weekdays = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 
 export function SchedulePreferences({ tracker }: { tracker: Tracker }) {
   const [draft, setDraft] = useState<TrackingPreferences | null>(null);
@@ -18,6 +29,7 @@ export function SchedulePreferences({ tracker }: { tracker: Tracker }) {
   const pending = useRef<number | undefined>(undefined);
   const pendingValues = useRef<TrackingPreferences | null>(null);
   const client = useQueryClient();
+  const templates = useDayTemplates();
   const zones = [
     ...new Set([
       preferences.timezone,
@@ -33,6 +45,7 @@ export function SchedulePreferences({ tracker }: { tracker: Tracker }) {
     onSuccess: (data, values) => {
       client.setQueryData(["time-tracker"], data);
       void client.invalidateQueries({ queryKey: ["schedule"] });
+      void client.invalidateQueries({ queryKey: ["habits"] });
       revision.current = data.revision;
       setDraft((current) => (current === values ? null : current));
     },
@@ -94,6 +107,36 @@ export function SchedulePreferences({ tracker }: { tracker: Tracker }) {
           onChange={(timezone) => change({ ...preferences, timezone })}
         />
       </div>
+      <h3>Default day templates</h3>
+      <p className="schedule-help">
+        Calendar applies these templates automatically to empty days.
+      </p>
+      {templates.error && (
+        <Notice tone="error">{templates.error.message}</Notice>
+      )}
+      {templates.data &&
+        weekdays.map((day, index) => (
+          <div className="schedule-field" key={day}>
+            <span className="field-caption">{day}</span>
+            <Select
+              label={`${day} default template`}
+              value={preferences.weekday_templates?.[index] ?? "none"}
+              options={[
+                { value: "none", label: "None" },
+                ...templates.data.map((template) => ({
+                  value: template.id,
+                  label: template.name,
+                })),
+              ]}
+              onChange={(id) => {
+                const weekday_templates = { ...preferences.weekday_templates };
+                if (id === "none") delete weekday_templates[index];
+                else weekday_templates[index] = id;
+                change({ ...preferences, weekday_templates });
+              }}
+            />
+          </div>
+        ))}
       <p className="schedule-help">
         <Info size={14} />
         Saved to your account and shared across devices. Existing repeating
@@ -104,6 +147,18 @@ export function SchedulePreferences({ tracker }: { tracker: Tracker }) {
         timezone={preferences.timezone}
         onChange={(work_schedule) => change({ ...preferences, work_schedule })}
       />
+      <div className="schedule-field">
+        <TimeField
+          label="Habit day resets at"
+          value={preferences.habit_day_start_minute ?? 0}
+          onChange={(habit_day_start_minute) =>
+            change({ ...preferences, habit_day_start_minute })
+          }
+        />
+        <p className="schedule-help">
+          Before this time, habit progress still counts toward the previous day.
+        </p>
+      </div>
       {save.error && (
         <Notice tone="error">
           {save.error.message}

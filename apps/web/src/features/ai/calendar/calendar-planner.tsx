@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../../lib/keyboard";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -377,7 +378,7 @@ export function CalendarPlanner({
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
-                !event.nativeEvent.isComposing
+                !isComposingKey(event.nativeEvent)
               ) {
                 event.preventDefault();
                 void planner.ask();

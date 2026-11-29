@@ -1,0 +1,13 @@
+﻿<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
+    android:description="@string/tracker_widget_description"
+    android:initialLayout="@layout/tracker_widget_wide"
+    android:minWidth="222dp"
+    android:minHeight="108dp"
+    android:minResizeWidth="108dp"
+    android:minResizeHeight="102dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:previewLayout="@layout/tracker_widget_wide"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0" tools:targetApi="s" />

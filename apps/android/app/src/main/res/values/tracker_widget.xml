@@ -1,0 +1,22 @@
+﻿<resources>
+    <color name="widget_surface">#222222</color>
+    <color name="widget_raised">#303030</color>
+    <color name="widget_border">#393939</color>
+    <color name="widget_text">#E5E5E5</color>
+    <color name="widget_muted">#B1B1B1</color>
+    <color name="widget_accent">#E2C15A</color>
+    <color name="widget_accent_text">#201E1A</color>
+    <string name="tracker_widget_name">Noted Tracker</string>
+    <string name="tracker_widget_description">Track an activity alongside your plans.</string>
+    <string name="tracker_widget_choose">Choose activity</string>
+    <string name="tracker_widget_start">Start</string>
+    <string name="tracker_widget_pause">Pause</string>
+    <string name="tracker_widget_resume">Resume</string>
+    <string name="tracker_widget_stop">Stop</string>
+    <string name="tracker_widget_loading">Connecting to tracker…</string>
+    <string name="tracker_widget_sign_in">Sign in to Noted</string>
+    <string name="tracker_widget_plan">Plan</string>
+    <string name="tracker_widget_actual">Actual</string>
+    <string name="tracker_widget_recent">Recent activities</string>
+    <string name="tracker_widget_zero">00:00</string>
+</resources>

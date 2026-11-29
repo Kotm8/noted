@@ -357,18 +357,6 @@
   align-items: center;
   gap: 6px;
 }
-.shared-ai-range {
-  margin-bottom: 20px;
-  color: var(--text-muted);
-  font-size: var(--font-xs);
-}
-.shared-ai-range summary {
-  cursor: pointer;
-}
-.shared-ai-range label {
-  display: block;
-  margin-top: 12px;
-}
 .shared-ai-sources {
   margin: 18px 0;
   color: var(--text-muted);

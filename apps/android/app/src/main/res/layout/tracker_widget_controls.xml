@@ -1,0 +1,22 @@
+﻿<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:orientation="horizontal">
+    <Button android:id="@+id/widget_start"
+        android:layout_width="wrap_content" android:layout_height="48dp"
+        android:minWidth="48dp" android:paddingHorizontal="9dp"
+        android:background="@drawable/widget_tracker_primary"
+        android:text="@string/tracker_widget_start" android:textAllCaps="false"
+        android:textColor="@color/widget_accent_text" android:textSize="14sp" />
+    <ImageButton android:id="@+id/widget_pause"
+        android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@drawable/widget_tracker_action"
+        android:contentDescription="@string/tracker_widget_pause" android:scaleType="center"
+        android:src="@drawable/widget_tracker_pause" android:visibility="gone" />
+    <TextView android:id="@+id/widget_control_gap" android:layout_width="4dp" android:layout_height="1dp"
+        android:importantForAccessibility="no" android:visibility="gone" />
+    <ImageButton android:id="@+id/widget_stop"
+        android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@drawable/widget_tracker_action"
+        android:contentDescription="@string/tracker_widget_stop" android:scaleType="center"
+        android:src="@drawable/widget_tracker_stop" android:visibility="gone" />
+</LinearLayout>

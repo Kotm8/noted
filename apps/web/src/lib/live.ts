@@ -113,7 +113,7 @@ export function liveQueryKeys(event: LiveEvent): QueryKey[] {
           "device-push-state",
         ],
         watch: ["watch-settings", "watch-activities"],
-        tracking: ["time-tracker", "schedule"],
+        tracking: ["time-tracker", "schedule", "habits"],
         server: [
           "server-settings",
           "android-server-configuration",

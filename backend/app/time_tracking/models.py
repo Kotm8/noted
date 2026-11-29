@@ -65,6 +65,10 @@ class TrackerState(Base):
     start_minute: Mapped[int] = mapped_column(default=480)
     end_minute: Mapped[int] = mapped_column(default=1320)
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    habit_day_start_minute: Mapped[int] = mapped_column(default=0, server_default="0")
+    weekday_templates: Mapped[dict[str, str]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
     work_schedule: Mapped[dict[str, Any]] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
     )

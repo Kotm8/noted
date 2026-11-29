@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { WritingSidebar } from "../../components/ui/writing-sidebar";
 import { Button } from "../../components/ui/button";
 import { Notice } from "../../components/ui/notice";
+import { isComposingKey } from "../../lib/keyboard";
+import { useTextareaAutosize } from "../../lib/use-textarea-autosize";
 import { NoteList } from "../notes/components/note-list";
 import { MessageMarkdown } from "../notes/components/message-markdown";
 import { NoteAttachments } from "../notes/components/note-attachments";
@@ -100,6 +102,7 @@ export function ThreadSidebar({
       client.invalidateQueries({ queryKey: ["search"] }),
     ]);
   const replyRef = useRef<HTMLTextAreaElement>(null);
+  useTextareaAutosize(replyRef, draft, Boolean(query.data));
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { files, setFiles, addFiles, filesLoading } = useComposerFiles(
     `thread.${rootId}`,
@@ -310,6 +313,7 @@ export function ThreadSidebar({
                 <Plus size={18} />
               </button>
               <textarea
+                className="auto-size-textarea"
                 ref={replyRef}
                 autoFocus
                 aria-label="Thread reply"
@@ -318,11 +322,7 @@ export function ThreadSidebar({
                 readOnly={!ready}
                 maxLength={40000}
                 rows={1}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  event.target.style.height = "auto";
-                  event.target.style.height = `${Math.min(180, event.target.scrollHeight)}px`;
-                }}
+                onChange={(event) => setDraft(event.target.value)}
                 onSelect={mentions.onSelect}
                 onPaste={(event) => {
                   const pasted = Array.from(event.clipboardData.files);
@@ -332,6 +332,7 @@ export function ThreadSidebar({
                   }
                 }}
                 onKeyDown={(event) => {
+                  if (isComposingKey(event.nativeEvent)) return;
                   if (mentions.onKeyDown(event) || formatting.onKeyDown(event))
                     return;
                   chatEnter(event, submit);

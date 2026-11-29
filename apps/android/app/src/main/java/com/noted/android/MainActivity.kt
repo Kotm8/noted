@@ -11,16 +11,15 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.lifecycleScope
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.BridgeWebViewClient
 import com.getcapacitor.CapConfig
 import com.getcapacitor.Plugin
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.noted.android.pilot.PilotPlugin
-import com.noted.android.pilot.PilotTracker
+import com.noted.android.features.tracker.TrackerTileService
+import com.noted.android.features.tracker.TrackerWidget
 import java.io.ByteArrayInputStream
-import kotlinx.coroutines.launch
 
 class MainActivity : BridgeActivity() {
     override fun onNewIntent(intent: Intent) {
@@ -32,7 +31,8 @@ class MainActivity : BridgeActivity() {
     override fun onResume() {
         super.onResume()
         com.noted.android.notifications.NotificationSyncWorker.enqueue(this)
-        lifecycleScope.launch { runCatching { PilotTracker.sync(this@MainActivity) } }
+        TrackerTileService.refresh(this)
+        TrackerWidget.requestRefresh(this)
     }
 
     override fun onCreate(state: Bundle?) {
@@ -74,10 +74,11 @@ class MainActivity : BridgeActivity() {
                     return
                 }
                 web.evaluateJavascript(
-                    "window.dispatchEvent(new Event('noted:android-back', {cancelable: true}))",
+                    "window.dispatchEvent(new Event('noted:android-back', {cancelable: true})) && " +
+                        "(/^\\/(?:home\\/?)?$/i.test(location.pathname) ? 'home' : true)",
                 ) { unhandled ->
                     if (unhandled != "false" && !isFinishing) {
-                        if (web.canGoBack()) web.goBack() else finish()
+                        if (unhandled != "\"home\"" && web.canGoBack()) web.goBack() else finish()
                     }
                 }
             }

@@ -1,23 +1,4 @@
-import type { ReactNode } from "react";
-import {
-  AppWindow,
-  Archive,
-  Bell,
-  LogOut,
-  Palette,
-  Server,
-  Smartphone,
-  Timer,
-  Watch,
-  Layers,
-  Sparkles,
-  Apple,
-  Bookmark,
-  History,
-  MessageSquareText,
-  Wallet,
-} from "lucide-react";
-import { isDesktop } from "../../desktop/connection-context";
+import { LogOut } from "lucide-react";
 import { useLogout } from "../../auth/hooks/use-logout";
 import { AppearancePanel } from "./appearance-panel";
 import { ServerPanel } from "./server-panel";
@@ -33,28 +14,17 @@ import { NoteTemplatesPanel } from "../../templates/components/note-templates-pa
 import { AiSettingsPanel } from "../../ai/components/ai-settings-panel";
 import { AiPromptsPanel } from "../../ai/components/ai-prompts-panel";
 import { AiHistoryPanel } from "../../ai/components/ai-history-panel";
-import { useAiStatus, useNutritionEnabled } from "../../ai/queries";
 import {
   NutritionSettingsPanel,
   SavedMealsPanel,
 } from "../../nutrition/settings-panels";
+import {
+  settingsSections,
+  useVisibleSettingsSections,
+  type Section,
+} from "../settings-navigation";
 
-export type Section =
-  | "templates"
-  | "ai"
-  | "ai-prompts"
-  | "ai-history"
-  | "nutrition"
-  | "finance"
-  | "saved-meals"
-  | "appearance"
-  | "notifications"
-  | "tracking"
-  | "server"
-  | "backups"
-  | "devices"
-  | "watch"
-  | "desktop";
+export type { Section } from "../settings-navigation";
 
 export function SettingsNavigation({
   section,
@@ -64,53 +34,26 @@ export function SettingsNavigation({
   onSelect: (section: Section) => void;
 }) {
   const logout = useLogout();
-  const aiConnected = useAiStatus().data?.connected ?? false;
-  const nutritionEnabled = useNutritionEnabled();
-  function item(
-    value: Section,
-    icon: ReactNode,
-    label: string,
-    nested = false,
-  ) {
-    return (
-      <button
-        className={nested ? "settings-nested" : undefined}
-        aria-current={section === value ? "page" : undefined}
-        onClick={() => onSelect(value)}
-      >
-        {icon}
-        {label}
-      </button>
-    );
-  }
+  const sections = useVisibleSettingsSections();
 
   return (
     <nav className="settings-navigation" aria-label="Settings sections">
-      {item("appearance", <Palette size={16} />, "Appearance")}
-      {item("notifications", <Bell size={16} />, "Notifications")}
-      {item("tracking", <Timer size={16} />, "Time tracking")}
-      {item("templates", <Layers size={16} />, "Note templates")}
-      {item("ai", <Sparkles size={16} />, "AI")}
-      {item(
-        "ai-prompts",
-        <MessageSquareText size={15} />,
-        "Saved prompts",
-        true,
-      )}
-      {item("ai-history", <History size={15} />, "History", true)}
-      {aiConnected && (
-        <>
-          {item("nutrition", <Apple size={16} />, "Nutrition")}
-          {nutritionEnabled &&
-            item("saved-meals", <Bookmark size={15} />, "Saved meals", true)}
-        </>
-      )}
-      {item("finance", <Wallet size={16} />, "Finance")}
-      {item("server", <Server size={16} />, "Server")}
-      {item("backups", <Archive size={16} />, "Backups")}
-      {item("devices", <Smartphone size={16} />, "Devices")}
-      {item("watch", <Watch size={15} />, "Watch appearance", true)}
-      {isDesktop && item("desktop", <AppWindow size={16} />, "Desktop app")}
+      {sections.map((value) => {
+        const item = settingsSections[value];
+        const Icon = item.icon;
+        const nested = "nested" in item;
+        return (
+          <button
+            key={value}
+            className={nested ? "settings-nested" : undefined}
+            aria-current={section === value ? "page" : undefined}
+            onClick={() => onSelect(value)}
+          >
+            <Icon size={nested ? 15 : 16} />
+            {item.label}
+          </button>
+        );
+      })}
       <div className="settings-navigation-end">
         <button
           className="settings-signout"

@@ -25,6 +25,7 @@ import "../phone-home.css";
 
 export function PhoneHome({
   today,
+  habitsToday,
   timezone,
   now,
   board,
@@ -40,6 +41,7 @@ export function PhoneHome({
   openTracking,
 }: {
   today: string;
+  habitsToday: string;
   timezone: string;
   now: number;
   board?: ScheduleBoard;
@@ -126,7 +128,7 @@ export function PhoneHome({
           embedded
         />
         <div className="phone-home-progress">
-          <HomeHabits compact today={today} onOpen={openHabits} />
+          <HomeHabits compact today={habitsToday} onOpen={openHabits} />
           <HomeFood
             compact
             today={today}

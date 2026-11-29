@@ -1,8 +1,10 @@
 import json
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import DateTime, Interval, Select, func, literal, select, type_coerce
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from app.auth.models import User
 from app.core.config import Settings
@@ -15,25 +17,59 @@ from app.schedule.prompts.service import refresh_prompts
 from app.time_tracking.models import Activity
 
 
+def plan_repeat_interval() -> ColumnElement[timedelta]:
+    minutes = func.coalesce(User.notification_preferences["plan_repeat_minutes"].as_integer(), 2)
+    return type_coerce(func.nullif(minutes, 0) * literal(timedelta(minutes=1)), Interval())
+
+
+def next_plan_repeat() -> Select[tuple[datetime]]:
+    return (
+        select(
+            func.greatest(
+                PlanPromptDelivery.delivered_at + plan_repeat_interval(),
+                PlanPromptDelivery.retry_at,
+            )
+        )
+        .select_from(PlanPromptDelivery)
+        .join(PlanPrompt, PlanPrompt.id == PlanPromptDelivery.prompt_id)
+        .join(User, User.id == PlanPrompt.owner_id)
+        .where(
+            PlanPrompt.status == "pending",
+            PlanPrompt.read_revision < PlanPrompt.revision,
+            PlanPromptDelivery.revision == PlanPrompt.revision,
+            PlanPromptDelivery.delivered_at.is_not(None),
+            plan_repeat_interval().is_not(None),
+        )
+    )
+
+
 def dispatch_plan_prompts(engine: Engine, origin: str, settings: Settings | None) -> None:
+    now = utc_now()
     with Session(engine) as db:
         owners = db.scalars(
             select(SchedulePlan.owner_id).where(SchedulePlan.deleted_at.is_(None)).distinct()
         ).all()
         for owner_id in owners:
-            refresh_prompts(db, owner_id)
+            refresh_prompts(db, owner_id, now)
             db.commit()
         prompts = db.scalars(
             select(PlanPrompt)
+            .join(User, User.id == PlanPrompt.owner_id)
             .where(
                 PlanPrompt.status == "pending",
-                PlanPrompt.notify_at <= utc_now(),
+                PlanPrompt.notify_at <= now,
                 PlanPrompt.read_revision < PlanPrompt.revision,
-                pending_delivery(PlanPromptDelivery, PlanPrompt, PlanPrompt.owner_id),
+                pending_delivery(
+                    PlanPromptDelivery,
+                    PlanPrompt,
+                    PlanPrompt.owner_id,
+                    now=now,
+                    repeat_since=type_coerce(now - plan_repeat_interval(), DateTime(timezone=True)),
+                ),
             )
             .order_by(PlanPrompt.notify_at)
             .limit(50)
-            .with_for_update(skip_locked=True)
+            .with_for_update(of=PlanPrompt, skip_locked=True)
         ).all()
         groups: dict[tuple[object, ...], list[PlanPrompt]] = {}
         for prompt in prompts:
@@ -45,7 +81,7 @@ def dispatch_plan_prompts(engine: Engine, origin: str, settings: Settings | None
             groups.setdefault(key, []).append(prompt)
         for group in groups.values():
             group.sort(key=lambda item: (item.title, str(item.id)))
-            deliver_group(db, group, origin, settings)
+            deliver_group(db, group, origin, settings, now)
         db.commit()
 
 
@@ -54,7 +90,7 @@ def either(names: list[str]) -> str:
 
 
 def deliver_group(
-    db: Session, group: list[PlanPrompt], origin: str, settings: Settings | None
+    db: Session, group: list[PlanPrompt], origin: str, settings: Settings | None, now: datetime
 ) -> None:
     """Plans starting at the same moment share one notification that offers each of them."""
     prompt, others = group[0], group[1:]
@@ -65,6 +101,11 @@ def deliver_group(
     preferences = NotificationSettings.model_validate(user.notification_preferences or {})
     if not preferences.enabled:
         return
+    repeat_every = (
+        timedelta(minutes=preferences.plan_repeat_minutes)
+        if preferences.plan_repeat_minutes
+        else None
+    )
     plan = db.get(SchedulePlan, prompt.plan_id)
     alternatives: list[dict[str, str | int]] = []
     for other in others:
@@ -105,6 +146,7 @@ def deliver_group(
             else 5,
             "promptId": str(prompt.id),
             "revision": prompt.revision,
+            "alertAt": int(now.timestamp() * 1000),
             "activityId": str(activity.id),
             "activityName": activity_name,
             "title": title[:160],
@@ -130,6 +172,8 @@ def deliver_group(
         payload,
         origin=origin,
         settings=settings,
+        repeat_every=repeat_every,
+        now=now,
     )
     included = {item["promptId"] for item in alternatives}
     for other in (item for item in others if str(item.id) in included):
@@ -144,4 +188,6 @@ def deliver_group(
             origin=origin,
             settings=settings,
             covered=accepted,
+            repeat_every=repeat_every,
+            now=now,
         )

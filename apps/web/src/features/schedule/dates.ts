@@ -62,6 +62,27 @@ export function defaultPlanTimes(timezone: string, now = Date.now()) {
   const start = Math.min(1425, Math.round(minute / 15) * 15);
   return { start_minute: start, end_minute: Math.min(1440, start + 60) };
 }
+export function habitDay(now: number, timezone: string, cutoff = 0) {
+  const date = zonedParts(now, timezone).date;
+  if (!cutoff) return date;
+  const previous = addDays(date, -1);
+  const noon = Date.parse(`${previous}T12:00:00Z`);
+  const previousOffset = noon - Date.parse(wallTime(previous, 720, timezone));
+  const withPreviousOffset =
+    Date.parse(`${date}T00:00:00Z`) + cutoff * 60_000 - previousOffset;
+  try {
+    const boundary = Date.parse(wallTime(date, cutoff, timezone));
+    const earlier = zonedParts(withPreviousOffset, timezone);
+    return now <
+      (earlier.date === date && earlier.minute === cutoff
+        ? Math.min(boundary, withPreviousOffset)
+        : boundary)
+      ? previous
+      : date;
+  } catch {
+    return now < withPreviousOffset ? previous : date;
+  }
+}
 export function dayLabel(
   day: string,
   options: Intl.DateTimeFormatOptions = {

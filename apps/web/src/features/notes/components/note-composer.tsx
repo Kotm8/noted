@@ -37,6 +37,8 @@ import { chatEnter } from "../chat-enter";
 import { toStored } from "../mentions";
 import { useMentionPicker } from "./mention-picker";
 import { isAndroidPilot } from "../../../lib/android-pilot";
+import { isComposingKey } from "../../../lib/keyboard";
+import { useTextareaAutosize } from "../../../lib/use-textarea-autosize";
 
 interface NoteComposerProps {
   /** Floats just above the composer, whatever its current height. */
@@ -97,13 +99,7 @@ export function NoteComposer({
   const formatting = useFormatting(inputRef);
   const [formattingVisible, toggleFormatting] = useFormattingVisible();
 
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-
-    input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
-  }, [draft]);
+  useTextareaAutosize(inputRef, draft);
 
   async function sendNote() {
     if (
@@ -155,6 +151,7 @@ export function NoteComposer({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (isComposingKey(event.nativeEvent)) return;
     if (mentions.onKeyDown(event) || formatting.onKeyDown(event)) return;
     chatEnter(event, () => void sendNote());
 
@@ -209,6 +206,7 @@ export function NoteComposer({
       >
         {formattingVisible && formatting.toolbar}
         <textarea
+          className="auto-size-textarea"
           ref={inputRef}
           aria-label={`Message ${channel.name}`}
           placeholder={`Message #${channel.name}`}

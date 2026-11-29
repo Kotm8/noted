@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.core.config import Settings
 from app.habits.models import Habit, HabitDelivery, HabitReminder
-from app.habits.service import HabitService, next_reminder
+from app.habits.service import HabitService, habit_day, next_reminder
 from app.notifications.routing import deliver
 from app.notifications.schemas import NotificationSettings
 
@@ -39,21 +39,32 @@ def dispatch_habits(engine: Engine, settings: Settings, now: datetime) -> None:
         for habit in habits:
             due = habit.next_reminder_at
             assert due is not None
-            day = due.astimezone(ZoneInfo(habit.timezone)).date()
+            cutoff = service.cutoff(habit.owner_id)
+            habit.next_reminder_at = next_reminder(habit, now, cutoff)
+            if due < now - timedelta(hours=1):
+                continue
+            day = habit_day(due, ZoneInfo(habit.timezone), cutoff)
             identity = uuid5(habit.id, day.isoformat())
-            if due >= now - timedelta(hours=1) and db.get(HabitReminder, identity) is None:
-                if progress_value(habit, day) < habit.goal:
-                    db.add(
-                        HabitReminder(
-                            id=identity,
-                            owner_id=habit.owner_id,
-                            habit_id=habit.id,
-                            day=day,
-                            due_at=due,
-                            revision=habit.revision,
-                        )
+            reminder = db.get(HabitReminder, identity)
+            if reminder is not None and reminder.due_at == due:
+                continue
+            if progress_value(habit, day) >= habit.goal:
+                continue
+            if reminder is None:
+                db.add(
+                    HabitReminder(
+                        id=identity,
+                        owner_id=habit.owner_id,
+                        habit_id=habit.id,
+                        day=day,
+                        due_at=due,
+                        revision=habit.revision,
                     )
-            habit.next_reminder_at = next_reminder(habit, now)
+                )
+            else:
+                reminder.due_at = due
+                reminder.revision = max(habit.revision, reminder.revision + 1)
+                reminder.completed_at = None
         db.flush()
         pending = db.execute(
             select(HabitReminder, Habit, User)
@@ -71,7 +82,8 @@ def dispatch_habits(engine: Engine, settings: Settings, now: datetime) -> None:
             if (
                 habit.archived
                 or habit.reminder_minute is None
-                or reminder.day != now.astimezone(ZoneInfo(habit.timezone)).date()
+                or reminder.day
+                != habit_day(now, ZoneInfo(habit.timezone), service.cutoff(habit.owner_id))
                 or reminder.due_at < now - timedelta(hours=1)
             ):
                 reminder.completed_at = now

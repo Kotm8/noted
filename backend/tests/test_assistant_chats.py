@@ -1,4 +1,5 @@
 import json
+from uuid import uuid4
 
 from pydantic_ai.messages import ToolReturnPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
@@ -73,6 +74,49 @@ def test_chats_are_kept_on_the_server_and_continue_from_there(owner, monkeypatch
 
     assert owner.delete(f"{API}/ai/assistant/chats/{chat_id}").status_code == 204
     assert owner.get(f"{API}/ai/assistant/chats/{chat_id}").status_code == 404
+
+
+def test_assistant_reads_and_edits_dates_outside_initial_context(owner, monkeypatch):
+    owner.post(f"{API}/ai/connection", json={"auth_json": AUTH})
+    activity = owner.post(f"{API}/time-tracking/activities", json={"name": "Reading"}).json()
+    distant = "2021-10-18"
+    fields = {
+        "activity_id": activity["id"],
+        "title": "Read the old journal",
+        "date": distant,
+        "timezone": "UTC",
+        "start_minute": 600,
+        "end_minute": 650,
+    }
+    original = owner.post(f"{API}/schedule/plans", json=fields).json()
+    output = {
+        **PROPOSAL,
+        "plans": [
+            {
+                "id": original["id"],
+                "revision": original["revision"],
+                "scope": "series",
+                "fields": {**fields, "title": "Read the October journal"},
+            }
+        ],
+    }
+    captured = []
+    answering(monkeypatch, captured, ("read_calendar", {"start": distant}), output)
+    result = ask(
+        owner,
+        {**scope(owner), "instructions": f"Rename the reading plan on {distant}", "any_date": True},
+    )
+    assert "Read the old journal" in str(captured[-1])
+    assert "Current time:" in str(captured[-1])
+    url = f"{API}/ai/assistant/apply"
+    body = {**scope(owner), **result[-1]["output"], "request_id": str(uuid4())}
+    assert owner.post(url, json=body).status_code == 422
+    applied = owner.post(url, json={**body, "any_date": True})
+    assert applied.status_code == 200, applied.text
+    assert (
+        owner.get(f"{API}/schedule/plans/{original['id']}").json()["title"]
+        == "Read the October journal"
+    )
 
 
 def test_memory_is_only_used_and_written_when_turned_on(owner, monkeypatch):

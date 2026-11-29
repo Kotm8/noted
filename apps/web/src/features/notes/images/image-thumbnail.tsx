@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { ImageOff, RotateCw } from "lucide-react";
+import { prefetchOriginalImage } from "../../../lib/copy-image";
 import type { Attachment } from "../types";
 import { ImagePlaceholder } from "./image-placeholder";
 import { AttachmentMenu } from "../components/attachment-menu";
@@ -48,6 +49,10 @@ export function ImageThumbnail({
             onLoad={() => {
               setLoaded(true);
               setFailed(false);
+              prefetchOriginalImage(
+                file.original_url ?? `/api/v1/attachments/${file.id}/original`,
+                file.size,
+              );
             }}
             onError={() => setFailed(true)}
           />

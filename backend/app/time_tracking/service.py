@@ -59,10 +59,7 @@ class TrackingService:
             + (max(0, int((now - active.started_at).total_seconds())) if active else 0),
             server_time=now,
             preferences=TrackingPreferences.model_validate(
-                {
-                    key: getattr(state, key)
-                    for key in ("start_minute", "end_minute", "timezone", "work_schedule")
-                }
+                {key: getattr(state, key) for key in TrackingPreferences.model_fields}
             ),
         )
         self.db.commit()
@@ -155,11 +152,26 @@ class TrackingService:
         state = self.repository.lock(owner_id)
         if state.revision != data.revision:
             raise ConflictError("These settings changed on another device. Reload and try again.")
+        from app.habits.service import HabitService
+        from app.templates.models import DayTemplate
+        from app.templates.repository import TemplateRepository
+        from app.templates.service import TemplateService
+
+        if "weekday_templates" in data.model_fields_set:
+            templates = TemplateRepository(self.db)
+            for identifier in set(data.weekday_templates.values()):
+                templates.get(DayTemplate, owner_id, identifier)
+        previous_habit_start = state.habit_day_start_minute
+        previous_templates = state.weekday_templates
         for key, value in data.model_dump(
             mode="json", exclude={"revision"}, exclude_unset=True
         ).items():
             setattr(state, key, value)
         state.revision += 1
+        if state.habit_day_start_minute != previous_habit_start:
+            HabitService(self.db).reschedule(owner_id, state.habit_day_start_minute)
+        if state.weekday_templates != previous_templates:
+            TemplateService(self.db).apply_weekday_defaults(owner_id)
         return self.read(owner_id)
 
     def save_activity(

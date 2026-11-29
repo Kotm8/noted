@@ -25,9 +25,9 @@ import { useTracking } from "../time-tracking/use-tracking";
 import {
   addDays,
   dayLabel,
+  habitDay,
   minuteLabel,
   weekDays,
-  zonedParts,
 } from "../schedule/dates";
 import { habitsApi } from "./api";
 import type { Habit, HabitBoard } from "./types";
@@ -47,7 +47,11 @@ export function HabitsPage() {
   const timezone =
     tracking.tracker.data?.preferences.timezone ??
     Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const today = zonedParts(clock, timezone).date;
+  const today = habitDay(
+    clock,
+    timezone,
+    tracking.tracker.data?.preferences.habit_day_start_minute,
+  );
   const [selectedDay, setSelectedDay] = useState<string | null>(() =>
     /^\d{4}-\d{2}-\d{2}$/.test(params.get("day") ?? "")
       ? params.get("day")

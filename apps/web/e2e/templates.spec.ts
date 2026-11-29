@@ -30,6 +30,62 @@ async function api(page: Page, path: string, method = "GET", body?: unknown) {
   );
 }
 
+test("weekday defaults save in settings and show the template on the calendar", async ({
+  page,
+}) => {
+  await login(page);
+  const activity = await api(page, "/time-tracking/activities", "POST", {
+    name: "Focus",
+  });
+  await api(page, "/templates/days", "POST", {
+    name: "Focus day",
+    blocks: [
+      {
+        activity_id: activity.id,
+        title: "Morning focus",
+        start_minute: 540,
+        end_minute: 600,
+      },
+    ],
+  });
+  await page.goto("/settings/tracking");
+  const monday = page.getByRole("button", { name: "Monday default template" });
+  await monday.click();
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/time-tracking/preferences") &&
+      response.request().method() === "PUT",
+  );
+  await page.getByRole("menuitemradio", { name: "Focus day" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(monday).toHaveText(/Focus day/);
+  const cutoff = page.getByRole("textbox", { name: "Habit day resets at" });
+  const cutoffSaved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/time-tracking/preferences") &&
+      response.request().method() === "PUT",
+  );
+  await cutoff.fill("03:00");
+  await cutoff.press("Enter");
+  expect(
+    (await (await cutoffSaved).json()).preferences.habit_day_start_minute,
+  ).toBe(180);
+  const date = new Date(Date.now() + 14 * 86_400_000);
+  date.setUTCDate(date.getUTCDate() + ((8 - date.getUTCDay()) % 7));
+  const day = date.toISOString().slice(0, 10);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/schedule?date=${day}`);
+  const label = page.getByRole("button", {
+    name: `Focus day template on ${day}`,
+  });
+  await expect(label.getByText("Focus day", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator(`[data-date="${day}"]`)
+      .getByText("Morning focus", { exact: true }),
+  ).toBeVisible();
+});
+
 test("N01 manages exact Markdown and inserts it into an existing message draft", async ({
   page,
 }) => {

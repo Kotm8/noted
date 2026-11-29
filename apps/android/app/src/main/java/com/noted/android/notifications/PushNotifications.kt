@@ -68,7 +68,17 @@ object PushNotifications {
             else payload.optString("messageId")
         if (runCatching { UUID.fromString(identity) }.isFailure) return
         val tag = "$origin:$identity"
+        val revision = payload.optInt("revision")
+        val alertAt = if (plan) payload.optLong("alertAt") else 0L
         val manager = context.getSystemService(NotificationManager::class.java)
+        if (alertAt > 0) {
+            val shown = manager.activeNotifications.firstOrNull { it.tag == tag && it.id == 0 }
+                ?.notification?.extras
+            val shownRevision = shown?.getInt("noted_revision") ?: 0
+            if (shownRevision > revision ||
+                (shownRevision == revision && (shown?.getLong("noted_alert_at") ?: 0) >= alertAt)
+            ) return
+        }
         manager.createNotificationChannel(
             NotificationChannel(channel, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Reminders from your Noted server"
@@ -96,14 +106,14 @@ object PushNotifications {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setLocalOnly(true)
                 .setAutoCancel(true)
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(alertAt <= 0)
                 .addExtras(
                     android.os.Bundle().apply {
-                        putInt("noted_revision", payload.optInt("revision"))
+                        putInt("noted_revision", revision)
+                        putLong("noted_alert_at", alertAt)
                         putString("noted_token", token(payload))
                     },
                 )
-        val revision = payload.optInt("revision")
         if (plan && revision > 0) {
             val binding = PushState(context).read()?.optString("binding")
             val minutes =

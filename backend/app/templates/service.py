@@ -1,10 +1,11 @@
-from datetime import datetime, time, timedelta
-from uuid import UUID
+from datetime import date, datetime, time, timedelta
+from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, ValidationError
+from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.core.security import utc_now
 from app.schedule.board import schedule_board
 from app.schedule.schemas import PlanCreate, PlanResponse
 from app.schedule.service import ScheduleService
@@ -89,9 +90,16 @@ class TemplateService:
         identifier: UUID,
         revision: int,
     ) -> None:
-        self.tracking.lock(owner_id)
+        state = self.tracking.lock(owner_id)
         item = self.repository.get(model, owner_id, identifier)
         self.check_revision(item, revision)
+        if model is DayTemplate and str(identifier) in state.weekday_templates.values():
+            state.weekday_templates = {
+                day: template
+                for day, template in state.weekday_templates.items()
+                if template != str(identifier)
+            }
+            state.revision += 1
         self.db.delete(item)
         self.db.commit()
 
@@ -124,6 +132,11 @@ class TemplateService:
 
     def apply(self, owner_id: UUID, identifier: UUID, data: ApplyDay) -> AppliedDay:
         self.tracking.lock(owner_id)
+        applied = self._apply(owner_id, identifier, data)
+        self.db.commit()
+        return applied
+
+    def _apply(self, owner_id: UUID, identifier: UUID, data: ApplyDay) -> AppliedDay:
         previous = self.db.get(TemplateApplication, data.request_id)
         if previous is not None:
             if (
@@ -169,5 +182,62 @@ class TemplateService:
                 plans=[plan.model_dump(mode="json") for plan in plans],
             )
         )
-        self.db.commit()
         return AppliedDay(plans=plans)
+
+    def apply_weekday_defaults(
+        self,
+        owner_id: UUID,
+        start: date | None = None,
+        end: date | None = None,
+    ) -> int:
+        state = self.tracking.lock(owner_id)
+        if not state.weekday_templates:
+            return 0
+        timezone = state.timezone
+        zone = ZoneInfo(timezone)
+        today = utc_now().astimezone(zone).date()
+        first = max(start or today, today)
+        last = end or today + timedelta(days=1)
+        if last < first:
+            return 0
+        if (last - first).days > 30:
+            raise ValidationError("Choose up to 31 calendar days")
+        candidates = {}
+        for offset in range((last - first).days + 1):
+            day = first + timedelta(days=offset)
+            if template_id := state.weekday_templates.get(str(day.weekday())):
+                request_id = uuid5(owner_id, f"weekday-template:{day}")
+                if self.db.get(TemplateApplication, request_id) is None:
+                    candidates[day] = (UUID(template_id), request_id)
+        if not candidates:
+            return 0
+        board = schedule_board(
+            self.db,
+            owner_id,
+            datetime.combine(first, time(), zone),
+            datetime.combine(last + timedelta(days=1), time(), zone),
+        )
+        added = 0
+        for day, (identifier, request_id) in candidates.items():
+            begin = datetime.combine(day, time(), zone)
+            finish = begin + timedelta(days=1)
+            if any(plan.start_at < finish and plan.end_at > begin for plan in board.plans):
+                continue
+            try:
+                with self.db.begin_nested():
+                    template = self.repository.get(DayTemplate, owner_id, identifier)
+                    result = self._apply(
+                        owner_id,
+                        identifier,
+                        ApplyDay(
+                            date=day,
+                            timezone=timezone,
+                            revision=template.revision,
+                            request_id=request_id,
+                        ),
+                    )
+                    self.db.flush()
+            except (ValidationError, NotFoundError, ConflictError):
+                continue
+            added += len(result.plans)
+        return added

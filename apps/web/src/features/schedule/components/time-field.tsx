@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isComposingKey } from "../../../lib/keyboard";
 import { minuteLabel, parseTime, stepTime } from "../dates";
 
 /** Typed 24-hour time. Arrow keys move by 15 minutes, Shift+arrow by an hour. */
@@ -37,6 +38,7 @@ export function TimeField({
           typed !== null && parsed !== null ? commit(parsed) : setTyped(null)
         }
         onKeyDown={(event) => {
+          if (isComposingKey(event.nativeEvent)) return;
           if (event.key === "Enter" && typed !== null) {
             event.preventDefault();
             if (parsed !== null) commit(parsed);

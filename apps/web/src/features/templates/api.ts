@@ -5,6 +5,11 @@ import type { SchedulePlan } from "../schedule/types";
 import type { DayTemplate, NoteTemplate } from "./types";
 
 export const templatesApi = {
+  applyDefaults: (start: string, end: string) =>
+    request<{ added: number }>(
+      `/templates/days/apply-defaults?${new URLSearchParams({ start, end })}`,
+      "POST",
+    ),
   notes: () => request<NoteTemplate[]>("/templates/notes"),
   days: () => request<DayTemplate[]>("/templates/days"),
   saveNote: (data: NoteTemplate) =>

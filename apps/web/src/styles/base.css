@@ -135,6 +135,12 @@ a {
   background: transparent;
 }
 
+@supports (scrollbar-color: auto) and (not selector(::-webkit-scrollbar)) {
+  :root {
+    scrollbar-color: var(--text-faint) transparent;
+  }
+}
+
 .ui-button {
   display: inline-flex;
   align-items: center;

@@ -1,12 +1,13 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, inspect, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
-from app.auth.models import LoginSession
+from app.auth.models import LoginSession, User
 from app.core.config import Settings
 from app.core.security import utc_now
 from app.notifications.delivery import send_push
@@ -36,9 +37,18 @@ def delivery_targets(
 
 
 def pending_delivery(
-    model: type[DeliveryProgress], item: Any, owner_id: Any, max_attempts: int = 8
+    model: type[DeliveryProgress],
+    item: Any,
+    owner_id: Any,
+    max_attempts: int = 8,
+    *,
+    now: datetime | None = None,
+    repeat_since: ColumnElement[datetime] | None = None,
 ) -> Any:
-    now = utc_now()
+    now = now or utc_now()
+    delivered: ColumnElement[bool] = model.delivered_at.is_not(None)
+    if repeat_since is not None:
+        delivered &= or_(repeat_since.is_(None), model.delivered_at > repeat_since)
     finished = (
         select(model.subscription_id)
         .where(
@@ -46,12 +56,12 @@ def pending_delivery(
             model.subscription_id == PushSubscription.id,
             model.revision == item.revision,
             or_(
-                model.delivered_at.is_not(None),
+                delivered,
                 model.attempts >= max_attempts,
                 model.retry_at > now,
             ),
         )
-        .correlate(item, PushSubscription)
+        .correlate(item, PushSubscription, User)
         .exists()
     )
     return (
@@ -63,7 +73,7 @@ def pending_delivery(
             PushSubscription.endpoint.startswith("fcm:"),
             ~finished,
         )
-        .correlate(item)
+        .correlate(item, User)
         .exists()
     )
 
@@ -83,12 +93,14 @@ def deliver(
     ttl: int = 86400,
     covered: set[UUID] | None = None,
     urgent: bool = False,
+    repeat_every: timedelta | None = None,
+    now: datetime | None = None,
 ) -> set[UUID]:
-    """Send one revision of a notification to its target device, at most once each.
+    """Send a notification revision to each eligible device.
 
     ``covered`` contains subscriptions already covered by an accepted group notification.
     """
-    now = utc_now()
+    now = now or utc_now()
     if covered is None and not urgent and in_quiet_hours(db, user_id, preferences, now):
         return set()
     targets = delivery_targets(db, user_id, preferences)
@@ -113,10 +125,13 @@ def deliver(
         if covered is not None and subscription.id not in covered:
             continue
         row = progress(subscription)
-        if row.delivered_at:
+        if row.delivered_at is not None and (
+            repeat_every is None or row.delivered_at + repeat_every > now
+        ):
             continue
         if covered is not None:
             row.delivered_at = now
+            row.retry_at = now
             continue
         if row.retry_at > now or row.attempts >= max_attempts:
             continue
@@ -126,6 +141,8 @@ def deliver(
         if result == "accepted":
             row.delivered_at = now
             row.retry_at = now
+            if repeat_every is not None:
+                row.attempts = 1
             accepted.add(subscription.id)
         elif result == "expired":
             db.delete(subscription)

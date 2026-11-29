@@ -93,6 +93,7 @@ export function findGap(
   proposals: PreviewPlan[],
   existing: PlanOccurrence[],
   scope: CalendarScope,
+  now = Date.now(),
 ): PreviewPlan | null {
   const length = plan.end_minute - plan.start_minute;
   if (length <= 0) return null;
@@ -111,6 +112,7 @@ export function findGap(
       existing,
       scope,
       new Set([plan.activity_id]),
+      now,
     );
     if (!conflicts.has(plan.id)) return candidate;
   }

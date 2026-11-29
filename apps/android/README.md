@@ -10,7 +10,7 @@ The phone interface follows Noted's shared design language. Account appearance s
 - `wear`: the Wear OS companion for tracking activities, plans, and reminders.
 - `watchface`: the resource-only Watch Face Format package bundled with the watch APK.
 
-Phone screens live in `apps/web`. The Android module contains the scoped bridge, secure storage, Firebase, the tracker tile and notification, photo capture, Android intents, and watch pairing.
+Phone screens live in `apps/web`. The Android module contains the scoped bridge, secure storage, Firebase, the tracker Quick Settings tile, photo capture, Android intents, and watch pairing.
 
 Credentials use Android Keystore-backed encryption. Cached content is separated by server origin and owner, and sign-out clears that account's local data. Release connections require HTTPS. Notification and watch credentials are scoped to the selected server and cannot silently switch it.
 
@@ -29,6 +29,12 @@ Run `python scripts/android.py build` to build signed release APKs using the exi
 Enter your server as `notes.example.com` or `https://notes.example.com`. The app adds HTTPS to a bare hostname.
 
 The bottom bar includes Home, Food, Calendar and Finance. Habits takes the Food slot when Nutrition is disabled. Open the drawer to find Notes channels. Home shows the tracker, habit progress, Nutrition, tracked time, upcoming plans and reminders. Finance supports account balances and receipt photos.
+
+### Home screen tracker
+
+Long-press the Android home screen, open **Widgets**, and add **Noted Tracker**. It starts at 4 × 2 and can resize to 2 × 2 or 4 × 3. The wider sizes show Plan and Actual lanes. The tallest layout also offers up to two recent activities.
+
+Tap **Start** or the activity name to pick an activity from the launcher. Pause, Resume, and Stop work from the widget. Removing the widget leaves your session running. The widget keeps the last tracker state available offline and asks you to reconnect for changes.
 
 To test native alerts, configure `com.noted.android` in the server's Firebase project. Open Settings > Notifications, enable alerts on this phone, and send a test alert. Firebase acceptance appears in Settings, and actual arrival appears in Android's notification tray.
 

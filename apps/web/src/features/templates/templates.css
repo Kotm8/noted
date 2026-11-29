@@ -458,6 +458,17 @@
 .day-use-template:hover {
   background: color-mix(in srgb, var(--accent) 18%, var(--surface-main));
 }
+.day-use-template.has-default-template {
+  min-width: 0;
+  max-width: 100%;
+}
+.day-use-template.has-default-template svg {
+  flex: none;
+}
+.day-use-template.has-default-template span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .day-template-picker {
   width: min(350px, calc(100vw - 24px));
 }

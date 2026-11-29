@@ -150,6 +150,7 @@ class AssistantContext(BaseModel):
 
 
 class AssistantRequest(CalendarScope):
+    any_date: bool = False
     instructions: str = Field(default="", max_length=4000)
     history: list[ConversationTurn] = Field(default_factory=list, max_length=20)
     chat_id: UUID | None = None
@@ -164,6 +165,7 @@ class AssistantRequest(CalendarScope):
 
 
 class AssistantApply(AssistantProposal, CalendarScope):
+    any_date: bool = False
     confirmed_finance: bool = False
     request_id: UUID
     turn_id: UUID | None = None

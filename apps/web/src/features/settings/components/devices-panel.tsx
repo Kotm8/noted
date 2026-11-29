@@ -6,7 +6,6 @@ export function DevicesPanel() {
   return (
     <section className="settings-panel">
       <h2>Devices</h2>
-      <p>Your phone and watch. Watch appearance has its own page below.</p>
       {isDesktop && (
         <section className="settings-section">
           <h3>Install the apps</h3>

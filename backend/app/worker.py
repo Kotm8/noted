@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.errors import ApplicationError
 from app.core.security import utc_now
 from app.finance.notifications import dispatch_finance
 from app.finance.recurrence import advance_finance
@@ -23,8 +24,10 @@ from app.publishing.delivery import dispatch_writing
 from app.publishing.models import ScheduledMessage, WritingDelivery, WritingPrompt
 from app.publishing.worker import advance_due
 from app.reminders.models import Reminder
-from app.schedule.prompts.delivery import dispatch_plan_prompts
+from app.schedule.prompts.delivery import dispatch_plan_prompts, next_plan_repeat
 from app.schedule.prompts.models import PlanPrompt, PlanPromptDelivery
+from app.templates.service import TemplateService
+from app.time_tracking.models import TrackerState
 from app.writing_nudges.models import NudgeDelivery, WritingNudgeRun
 from app.writing_nudges.worker import advance_nudges, dispatch_nudges
 
@@ -83,6 +86,7 @@ def next_due(engine: Engine, now: datetime) -> datetime | None:
         select(Reminder.due_at.label("at")).where(Reminder.status == "active"),
         select(DocumentReminder.due_at).where(DocumentReminder.status == "active"),
         select(PlanPrompt.notify_at).where(PlanPrompt.status == "pending"),
+        next_plan_repeat(),
         select(WritingPrompt.next_at).where(WritingPrompt.enabled.is_(True)),
         select(WritingNudgeRun.next_at),
         select(Habit.next_reminder_at).where(Habit.archived.is_(False)),
@@ -113,6 +117,16 @@ def run_cycle(
     dispatch_due(engine, origin, settings)
     dispatch_document_reminders(engine, settings)
     dispatch_dismissals(engine, origin, settings)
+    with Session(engine) as db:
+        owners = db.scalars(
+            select(TrackerState.owner_id).where(TrackerState.weekday_templates != {})
+        ).all()
+        for owner in owners:
+            try:
+                TemplateService(db).apply_weekday_defaults(owner)
+                db.commit()
+            except ApplicationError:
+                db.rollback()
     dispatch_plan_prompts(engine, origin, settings)
     if settings.maintenance_path and settings.maintenance_path.exists():
         return False

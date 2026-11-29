@@ -17,24 +17,40 @@ from app.habits.schemas import (
     HabitUpdate,
     ProgressInput,
 )
-from app.time_tracking.models import TimeSession
+from app.time_tracking.models import TimeSession, TrackerState
 from app.time_tracking.repository import TrackingRepository
 
 
-def next_reminder(habit: Habit, after: datetime) -> datetime | None:
+def day_boundary(day: date, zone: ZoneInfo, cutoff: int) -> datetime:
+    return (datetime.combine(day, time(), zone) + timedelta(minutes=cutoff)).astimezone(UTC)
+
+
+def habit_day(instant: datetime, zone: ZoneInfo, cutoff: int) -> date:
+    day = instant.astimezone(zone).date()
+    return day - timedelta(days=1) if instant < day_boundary(day, zone, cutoff) else day
+
+
+def next_reminder(habit: Habit, after: datetime, cutoff: int = 0) -> datetime | None:
     if habit.archived or habit.reminder_minute is None:
         return None
     zone = ZoneInfo(habit.timezone)
     start = max(
-        habit.starts_on, habit.reminder_start or habit.starts_on, after.astimezone(zone).date()
+        habit.starts_on, habit.reminder_start or habit.starts_on, habit_day(after, zone, cutoff)
     )
     for offset in range(15):
         day = start + timedelta(days=offset)
         if day.weekday() not in habit.weekdays:
             continue
-        wall = datetime.combine(day, time(habit.reminder_minute // 60, habit.reminder_minute % 60))
+        civil_day = day + timedelta(days=habit.reminder_minute < cutoff)
+        wall = datetime.combine(
+            civil_day, time(habit.reminder_minute // 60, habit.reminder_minute % 60)
+        )
         candidate = wall.replace(tzinfo=zone).astimezone(UTC)
-        if candidate.astimezone(zone).replace(tzinfo=None) == wall and candidate > after:
+        if (
+            candidate.astimezone(zone).replace(tzinfo=None) == wall
+            and candidate > after
+            and habit_day(candidate, zone, cutoff) == day
+        ):
             return candidate
     return None
 
@@ -44,6 +60,17 @@ class HabitService:
         self.db = db
         self.repository = HabitRepository(db)
 
+    def cutoff(self, owner_id: UUID) -> int:
+        state = self.db.get(TrackerState, owner_id)
+        return state.habit_day_start_minute if state else 0
+
+    def reschedule(self, owner_id: UUID, cutoff: int) -> None:
+        now = utc_now()
+        for habit in self.repository.all(owner_id):
+            habit = self.repository.get(owner_id, habit.id)
+            habit.next_reminder_at = next_reminder(habit, now, cutoff)
+            self.dismiss(habit.id)
+
     def add(self, owner_id: UUID, data: HabitFields) -> Habit:
         TrackingRepository(self.db).lock(owner_id)
         if len(self.repository.all(owner_id)) >= 100:
@@ -51,7 +78,7 @@ class HabitService:
         if data.activity_id:
             TrackingRepository(self.db).activity(owner_id, data.activity_id)
         habit = Habit(owner_id=owner_id, **data.model_dump(), archived=False, revision=1)
-        habit.next_reminder_at = next_reminder(habit, utc_now())
+        habit.next_reminder_at = next_reminder(habit, utc_now(), self.cutoff(owner_id))
         self.db.add(habit)
         self.db.flush()
         return habit
@@ -65,7 +92,7 @@ class HabitService:
         for key, value in data.model_dump(exclude={"revision"}).items():
             setattr(habit, key, value)
         habit.revision += 1
-        habit.next_reminder_at = next_reminder(habit, utc_now())
+        habit.next_reminder_at = next_reminder(habit, utc_now(), self.cutoff(owner_id))
         self.dismiss(habit.id)
         self.db.flush()
         return habit
@@ -91,7 +118,7 @@ class HabitService:
         if habit.activity_id:
             raise ValidationError("Linked progress comes from tracked activity")
         if (
-            data.day > utc_now().astimezone(ZoneInfo(habit.timezone)).date()
+            data.day > habit_day(utc_now(), ZoneInfo(habit.timezone), self.cutoff(owner_id))
             or data.day < habit.starts_on
             or data.day.weekday() not in habit.weekdays
         ):
@@ -124,6 +151,7 @@ class HabitService:
         if not 0 <= (end - start).days <= 31:
             raise ValidationError("Choose up to 32 days")
         habits = self.repository.all(owner_id)
+        cutoff = self.cutoff(owner_id)
         entries = {
             (item.habit_id, item.day): item
             for item in self.db.scalars(
@@ -133,7 +161,7 @@ class HabitService:
             )
         }
         lower = datetime.combine(start - timedelta(days=1), time(), UTC)
-        upper = datetime.combine(end + timedelta(days=2), time(), UTC)
+        upper = datetime.combine(end + timedelta(days=3 if cutoff else 2), time(), UTC)
         sessions = list(
             self.db.scalars(
                 select(TimeSession).where(
@@ -152,10 +180,8 @@ class HabitService:
                 entry = entries.get((habit.id, day))
                 value = entry.value if entry else 0
                 if habit.activity_id:
-                    day_start = datetime.combine(day, time(), zone).astimezone(UTC)
-                    day_end = datetime.combine(day + timedelta(days=1), time(), zone).astimezone(
-                        UTC
-                    )
+                    day_start = day_boundary(day, zone, cutoff)
+                    day_end = day_boundary(day + timedelta(days=1), zone, cutoff)
                     value = round(
                         sum(
                             max(

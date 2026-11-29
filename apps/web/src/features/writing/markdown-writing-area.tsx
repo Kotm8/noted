@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../lib/keyboard";
 import { useRef } from "react";
 import { applyEdit, listEnter } from "../../lib/list-editing";
 import { Markdown } from "../notes/components/markdown";
@@ -75,6 +76,7 @@ export function MarkdownWritingArea({
               );
             }}
             onKeyDown={(event) => {
+              if (isComposingKey(event.nativeEvent)) return;
               if (mentions.onKeyDown(event) || formatting.onKeyDown(event))
                 return;
               const input = event.currentTarget;
@@ -83,7 +85,6 @@ export function MarkdownWritingArea({
                 !event.shiftKey &&
                 !event.ctrlKey &&
                 !event.metaKey &&
-                !event.nativeEvent.isComposing &&
                 !event.repeat &&
                 onRemindCommand?.(
                   toStored(input.value, mentions.refs.current),
@@ -101,7 +102,7 @@ export function MarkdownWritingArea({
                 return;
               }
               const edit =
-                event.key === "Enter" && !event.nativeEvent.isComposing
+                event.key === "Enter"
                   ? listEnter(
                       input.value,
                       input.selectionStart,

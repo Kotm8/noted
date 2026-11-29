@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal } from "../../../components/ui/dialog";
 import type { TrackingSection } from "../../time-tracking/components/tracking-settings";
+import { PhoneSettings } from "./phone-settings";
 import {
   SettingsNavigation,
   SettingsContent,
@@ -10,14 +11,28 @@ export type { Section } from "./settings-sections";
 
 export function SettingsDialog({
   onClose,
-  initialTab = "appearance",
+  initialTab,
   trackingSection,
+  phone,
+  guardNavigation,
 }: {
   onClose: () => void;
   initialTab?: Section;
   trackingSection?: TrackingSection;
+  phone: boolean;
+  guardNavigation: (action: () => void) => void;
 }) {
-  const [section, setSection] = useState<Section>(initialTab);
+  const [section, setSection] = useState<Section>(initialTab ?? "appearance");
+  if (phone)
+    return (
+      <PhoneSettings
+        initialTab={initialTab}
+        trackingSection={trackingSection}
+        guardNavigation={guardNavigation}
+        onClose={onClose}
+      />
+    );
+
   return (
     <Modal
       open

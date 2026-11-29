@@ -1,0 +1,85 @@
+﻿<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_tracker_surface"
+    android:gravity="center_vertical" android:orientation="vertical"
+    android:paddingHorizontal="8dp" android:paddingVertical="3dp">
+    <LinearLayout android:id="@+id/widget_content"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:baselineAligned="false" android:gravity="center_vertical" android:orientation="horizontal">
+            <include layout="@layout/tracker_widget_readout"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginEnd="6dp" />
+            <include layout="@layout/tracker_widget_controls" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_timeline"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="3dp" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="35dp" android:orientation="horizontal">
+                <TextView android:id="@+id/widget_time_start"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:gravity="start" android:includeFontPadding="false" android:singleLine="true"
+                    android:textColor="@color/widget_muted" android:textSize="11sp" />
+                <TextView android:id="@+id/widget_time_mid"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:gravity="center" android:includeFontPadding="false" android:singleLine="true"
+                    android:textColor="@color/widget_muted" android:textSize="11sp" />
+                <TextView android:id="@+id/widget_time_end"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:gravity="end" android:includeFontPadding="false" android:singleLine="true"
+                    android:textColor="@color/widget_muted" android:textSize="11sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="16dp"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="35dp" android:layout_height="wrap_content"
+                    android:singleLine="true" android:text="@string/tracker_widget_plan"
+                    android:textColor="@color/widget_muted" android:textSize="11sp" />
+                <ImageView android:id="@+id/widget_plan" android:layout_width="0dp" android:layout_height="12dp"
+                    android:contentDescription="@string/tracker_widget_plan"
+                    android:layout_weight="1" android:scaleType="fitXY" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="16dp"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="35dp" android:layout_height="wrap_content"
+                    android:singleLine="true" android:text="@string/tracker_widget_actual"
+                    android:textColor="@color/widget_muted" android:textSize="11sp" />
+                <ImageView android:id="@+id/widget_actual" android:layout_width="0dp" android:layout_height="12dp"
+                    android:contentDescription="@string/tracker_widget_actual"
+                    android:layout_weight="1" android:scaleType="fitXY" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/widget_summary"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:singleLine="true" android:includeFontPadding="false"
+            android:textColor="@color/widget_muted" android:textSize="11sp" android:visibility="gone" />
+        <LinearLayout android:id="@+id/widget_recents"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:orientation="vertical" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:includeFontPadding="false" android:text="@string/tracker_widget_recent"
+                android:textColor="@color/widget_muted" android:textSize="11sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button android:id="@+id/widget_recent_one"
+                    android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
+                    android:ellipsize="end" android:singleLine="true" android:textAllCaps="false"
+                    android:background="@drawable/widget_tracker_action" android:paddingHorizontal="7dp"
+                    android:minWidth="0dp" android:textColor="@color/widget_text" android:textSize="13sp" />
+                <TextView android:id="@+id/widget_recent_gap" android:layout_width="4dp" android:layout_height="1dp"
+                    android:importantForAccessibility="no" />
+                <Button android:id="@+id/widget_recent_two"
+                    android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
+                    android:ellipsize="end" android:singleLine="true" android:textAllCaps="false"
+                    android:background="@drawable/widget_tracker_action" android:paddingHorizontal="7dp"
+                    android:minWidth="0dp" android:textColor="@color/widget_text" android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/widget_prompt"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:minHeight="48dp"
+        android:text="@string/tracker_widget_loading" android:textColor="@color/widget_text"
+        android:textSize="14sp" android:visibility="gone" />
+</LinearLayout>

@@ -86,6 +86,8 @@ class TrackingPreferences(BaseModel):
     start_minute: int = Field(default=480, ge=0, le=1380)
     end_minute: int = Field(default=1320, ge=60, le=1440)
     timezone: str = Field(default="UTC", max_length=64)
+    habit_day_start_minute: int = Field(default=0, ge=0, le=1439)
+    weekday_templates: dict[int, UUID] = Field(default_factory=dict, max_length=7)
     work_schedule: WorkSchedule = Field(default_factory=WorkSchedule)
     _timezone = field_validator("timezone")(check_timezone)
 
@@ -93,6 +95,8 @@ class TrackingPreferences(BaseModel):
     def valid_hours(self) -> "TrackingPreferences":
         if self.end_minute - self.start_minute < 60:
             raise ValueError("The schedule must show at least one hour; end must follow start")
+        if any(not 0 <= weekday <= 6 for weekday in self.weekday_templates):
+            raise ValueError("Choose weekdays from Monday through Sunday")
         return self
 
 

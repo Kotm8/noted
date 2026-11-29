@@ -6,6 +6,7 @@ import { useSessionRenewal } from "./features/auth/hooks/use-session-renewal";
 import { WorkspaceRoutes } from "./features/workspaces/workspace-routes";
 import { lazy, Suspense, useEffect } from "react";
 import { finishStartup } from "./lib/startup";
+import { enableOriginalImagePrefetch } from "./lib/copy-image";
 import { prepareStartup } from "./features/workspaces/navigation-data";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -70,6 +71,10 @@ function ConnectedApp() {
     queryKey: ["session"],
     queryFn: authApi.getSession,
   });
+  const ownerId = session.data?.id;
+  useEffect(() => {
+    if (ownerId) return enableOriginalImagePrefetch();
+  }, [ownerId]);
   useSessionRenewal(session.data?.id);
   const refetchSession = session.refetch;
   useEffect(() => {

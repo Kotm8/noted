@@ -18,6 +18,7 @@ export interface NoteTarget {
   noteId: string;
   threadId?: string;
   replyId?: string;
+  returnToFiles?: boolean;
 }
 
 /** What routed pages can ask of the surrounding workspace layout. */

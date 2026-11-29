@@ -42,6 +42,8 @@ export interface TrackingPreferences {
   start_minute: number;
   end_minute: number;
   timezone: string;
+  habit_day_start_minute?: number;
+  weekday_templates?: Partial<Record<number, string>>;
   work_schedule?: WorkSchedule;
 }
 export interface Tracker {

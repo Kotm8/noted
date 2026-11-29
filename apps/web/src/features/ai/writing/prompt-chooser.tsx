@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../../lib/keyboard";
 import { ArrowUp, Sparkles } from "lucide-react";
 import type { AiKind, AiPrompt } from "../api";
 
@@ -52,7 +53,7 @@ export function PromptChooser({
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
-                !event.nativeEvent.isComposing
+                !isComposingKey(event.nativeEvent)
               ) {
                 event.preventDefault();
                 if (prompt.trim()) onAsk();

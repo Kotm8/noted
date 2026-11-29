@@ -10,20 +10,24 @@ import { isMobileLayout } from "../../../lib/layout";
 import { dayLabel, duration } from "../../schedule/dates";
 import { templatesApi, useDayTemplates } from "../api";
 import { TemplateList } from "./template-list";
+import type { DayTemplate } from "../types";
 
 export function DayTemplatePicker({
   date,
   timezone,
+  defaultTemplate,
 }: {
   date: string;
   timezone: string;
+  defaultTemplate?: DayTemplate;
 }) {
   const [open, setOpen] = useState(false);
   const [id, setId] = useState<string | null>(null);
   const attempt = useRef({ key: "", requestId: "" });
   const query = useDayTemplates(open);
   const items = query.data ?? [];
-  const selected = items.find((item) => item.id === id) ?? items[0];
+  const selected =
+    items.find((item) => item.id === (id ?? defaultTemplate?.id)) ?? items[0];
   const client = useQueryClient();
   const apply = useMutation({
     mutationFn: async () => {
@@ -120,13 +124,17 @@ export function DayTemplatePicker({
   const trigger = (
     <button
       type="button"
-      className="day-use-template"
-      aria-label={`Use template on ${date}`}
-      title="Use template"
+      className={`day-use-template${defaultTemplate ? " has-default-template" : ""}`}
+      aria-label={
+        defaultTemplate
+          ? `${defaultTemplate.name} template on ${date}`
+          : `Use template on ${date}`
+      }
+      title={defaultTemplate?.name ?? "Use template"}
       onClick={isMobileLayout() ? () => setOpen(true) : undefined}
     >
       <Layers size={12} />
-      <span>Use template</span>
+      <span>{defaultTemplate?.name ?? "Use template"}</span>
     </button>
   );
   if (isMobileLayout())

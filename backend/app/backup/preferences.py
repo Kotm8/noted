@@ -99,6 +99,14 @@ def restore_preferences(
             db.add(state)
         for name, value in settings.tracking.model_dump(mode="json").items():
             setattr(state, name, value)
+        state.weekday_templates = {
+            str(day): str(identifiers[template])
+            for day, template in settings.tracking.weekday_templates.items()
+            if template in identifiers
+        }
+        from app.habits.service import HabitService
+
+        HabitService(db).reschedule(owner_id, state.habit_day_start_minute)
         state.revision = (state.revision or 0) + 1
     db.execute(delete(AiPrompt).where(AiPrompt.owner_id == owner_id))
     for position, prompt in enumerate(settings.prompts):

@@ -243,12 +243,6 @@
 .device-progress li.done {
   color: var(--text-primary);
 }
-.device-progress small {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: var(--font-sm);
-}
 .device-mark {
   display: flex;
   align-items: center;

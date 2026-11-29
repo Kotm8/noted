@@ -9,6 +9,7 @@ from app.core.errors import ValidationError
 from app.live import mark
 from app.templates.models import DayTemplate, NoteTemplate, TemplateApplication
 from app.templates.repository import TemplateRepository
+from app.time_tracking.models import TrackerState
 
 
 def validate_templates(data: BackupContent) -> None:
@@ -16,6 +17,9 @@ def validate_templates(data: BackupContent) -> None:
         raise ValidationError("Templates require a version 9 backup")
     if max(len(data.day_templates), len(data.note_templates)) > 100:
         raise ValidationError("Keep up to 100 templates of each kind")
+    tracking = data.preferences.tracking if data.preferences else None
+    if tracking and set(tracking.weekday_templates.values()) - {t.id for t in data.day_templates}:
+        raise ValidationError("A weekday default references an unknown day template")
     activities = {item.id for item in data.activities}
     channels = {item.id for item in data.channels}
     for template in data.day_templates:
@@ -35,6 +39,10 @@ def restore_templates(
 ) -> None:
     repository = TemplateRepository(db)
     if replace:
+        state = db.get(TrackerState, owner_id)
+        if state and state.weekday_templates:
+            state.weekday_templates = {}
+            state.revision += 1
         for model in (DayTemplate, NoteTemplate, TemplateApplication):
             db.execute(delete(model).where(model.owner_id == owner_id))
         mark(db, "templates", user=owner_id)

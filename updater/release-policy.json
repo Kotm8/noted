@@ -37,6 +37,7 @@
     "0032_saved_food_photos",
     "0033_finance",
     "0034_document_reminders",
-    "0035_native_push_only"
+    "0035_native_push_only",
+    "0036_tracking_day_preferences"
   ]
 }

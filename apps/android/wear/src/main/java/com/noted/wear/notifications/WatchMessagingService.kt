@@ -105,9 +105,15 @@ internal object WatchNotifications {
         val ended = plan && payload.optString("phase") == "end"
         val id = id(payload) ?: return
         val revision = payload.optInt("revision")
+        val alertAt = if (plan) payload.optLong("alertAt") else 0L
         val manager = context.getSystemService(NotificationManager::class.java)
-        val shown = manager.activeNotifications.find { it.tag == id && it.id == 0 }
-        if (shown != null && shown.notification.extras.getInt("noted_revision") >= revision) return
+        val shown = manager.activeNotifications.find { it.tag == id && it.id == 0 }?.notification?.extras
+        if (shown != null) {
+            val shownRevision = shown.getInt("noted_revision")
+            if (shownRevision > revision ||
+                (shownRevision == revision && shown.getLong("noted_alert_at") >= alertAt)
+            ) return
+        }
         manager.createNotificationChannel(
             NotificationChannel(WatchMessagingService.CHANNEL, "Noted reminders", NotificationManager.IMPORTANCE_HIGH),
         )
@@ -135,10 +141,11 @@ internal object WatchNotifications {
                 )
                 .setLocalOnly(true)
                 .setAutoCancel(true)
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(alertAt <= 0)
                 .addExtras(
                     android.os.Bundle().apply {
-                        putInt("noted_revision", payload.optInt("revision"))
+                        putInt("noted_revision", revision)
+                        putLong("noted_alert_at", alertAt)
                         putString("noted_token", "$kind:$id:$revision")
                     },
                 )

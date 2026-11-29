@@ -13,6 +13,11 @@ cd "$root/backend"
 uv run --quiet ruff check app tests alembic ../scripts
 uv run --quiet ruff format --check app tests alembic ../scripts
 
+echo "pre-commit: release schema compatibility"
+cd "$root"
+uv run --quiet --project backend python -m unittest \
+  scripts.tests.test_publish_release.PublisherTests.test_upgrade_manifest_supports_every_retained_migration
+
 echo "pre-commit: web lint and format"
 cd "$root/apps/web"
 npm run --silent lint

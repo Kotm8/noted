@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../../lib/keyboard";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Clock3, Copy, Plus, Sparkles, X } from "lucide-react";
@@ -403,7 +404,7 @@ export function useDocumentChat(options: ChatOptions) {
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
-                !event.nativeEvent.isComposing
+                !isComposingKey(event.nativeEvent)
               ) {
                 event.preventDefault();
                 follow();

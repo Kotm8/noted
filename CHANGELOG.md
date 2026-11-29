@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1
+
+- Assign a default day template to each weekday in Time tracking settings. Calendar shows its name and applies it automatically to empty days.
+- Set a habit day cutoff so after-midnight completions can count toward the previous day.
+- Add the Timeline tracker widget to the Android home screen. Pick activities, pause, resume, and stop from the launcher.
+- Unanswered activity prompts repeat every two minutes by default. Change the interval in Notifications settings.
+- Recently loaded Notes images prefetch their originals in the background for faster copying.
+- Ask AI starts a fresh chat on the first open each day and can read or propose calendar changes for dates you name.
+- Installation progress shows one line per step.
+
 ## 0.5.0
 
 - Android now uses Noted's shared interface in a single Capacitor phone app. Home shows habit, nutrition, and time-tracking progress. Finance is in the bottom navigation, and Calendar has more room on phones.

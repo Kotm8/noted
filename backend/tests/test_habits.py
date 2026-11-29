@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -8,8 +9,11 @@ from app.auth.models import User
 from app.habits.models import Habit
 from app.habits.service import next_reminder
 from app.habits.worker import dispatch_habits
+from app.notifications.reconciliation import current
 from app.time_tracking.models import TimeSession
+from app.worker import run_cycle
 from tests.conftest import API
+from tests.test_reminders import subscribe
 
 
 def fields(**changes):
@@ -90,6 +94,45 @@ def test_linked_minutes_split_at_local_midnight_and_cannot_be_written(owner, db)
     )
 
 
+def test_habit_cutoff_counts_1am_towards_the_previous_day(owner, db, monkeypatch):
+    now = datetime(2026, 11, 30, 1, 30, tzinfo=UTC)
+    monkeypatch.setattr("app.habits.service.utc_now", lambda: now)
+    tracker = owner.get(f"{API}/time-tracking/tracker").json()
+    response = owner.put(
+        f"{API}/time-tracking/preferences",
+        json={
+            "revision": tracker["revision"],
+            "habit_day_start_minute": 180,
+        },
+    )
+    assert response.status_code == 200, response.text
+    params = {"start": "2026-11-29", "end": "2026-11-30"}
+    manual = create(owner, starts_on="2026-11-29")
+    url = f"{API}/habits/{manual['id']}/progress"
+    assert owner.put(url, json={"day": "2026-11-30", "value": 1, "revision": 0}).status_code == 422
+    assert owner.put(url, json={"day": "2026-11-29", "value": 1, "revision": 0}).status_code == 200
+    activity = owner.post(f"{API}/time-tracking/activities", json={"name": "Reading"}).json()
+    linked = create(
+        owner,
+        name="Evening reading",
+        kind="time",
+        goal=25,
+        starts_on="2026-11-29",
+        activity_id=activity["id"],
+    )
+    db.add(
+        TimeSession(
+            owner_id=db.scalar(select(User.id)),
+            activity_id=UUID(activity["id"]),
+            started_at=now.replace(minute=0),
+            ended_at=now,
+        )
+    )
+    db.commit()
+    progress = owner.get(f"{API}/habits", params=params).json()["progress"]
+    assert [item["value"] for item in progress if item["habit_id"] == linked["id"]] == [30, 0]
+
+
 def test_reminder_dst_and_selected_days():
     habit = Habit(
         name="Read",
@@ -133,6 +176,45 @@ def test_habit_delivery_uses_existing_router_once_and_skips_completed(owner, db,
     assert response.status_code == 200, response.text
     dispatch_habits(app.state.engine, app.state.settings, now + timedelta(seconds=20))
     assert len(delivered) == 1
+
+
+def test_rescheduled_habit_delivers_again_the_same_day(owner, db, app, monkeypatch):
+    now = datetime.now(UTC).replace(hour=8, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr("app.habits.service.utc_now", lambda: now)
+    habit = create(owner, reminder_minute=540)
+    subscription = subscribe(owner)
+    send = Mock(return_value="accepted")
+    monkeypatch.setattr("app.notifications.delivery.send_firebase", send)
+
+    def deliver_at(hour):
+        due = now.replace(hour=hour)
+        assert run_cycle(app.state.engine, app.state.settings, due, now, None)
+        return [
+            payload
+            for call in send.call_args_list
+            if call.args[0] == subscription["endpoint"]
+            and (payload := json.loads(call.args[3]))["kind"] == "habit"
+        ]
+
+    first = deliver_at(9)
+    assert len(first) == 1
+    assert first[0]["url"] == f"/habits?habit={habit['id']}&day={now.date()}"
+
+    now = now.replace(hour=10)
+    response = owner.put(f"{API}/habits/{habit['id']}", json={**habit, "reminder_minute": 660})
+    assert response.status_code == 200, response.text
+    identifier = UUID(first[0]["habitReminderId"])
+    owner_id = db.scalar(select(User.id))
+    assert not current(db, owner_id, "habit", identifier, first[0]["revision"])
+
+    delivered = deliver_at(11)
+    assert len(delivered) == 2
+    latest = delivered[1]
+    assert latest["habitReminderId"] == str(identifier)
+    assert latest["revision"] > first[0]["revision"]
+    db.expire_all()
+    assert current(db, owner_id, "habit", identifier, latest["revision"])
+    assert deliver_at(11) == delivered
 
 
 def test_shared_assistant_edits_are_atomic_and_retry_safe(owner):

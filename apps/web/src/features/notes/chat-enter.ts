@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { isComposingKey } from "../../lib/keyboard";
 import { applyEdit, listEnter } from "../../lib/list-editing";
 
 /**
@@ -10,7 +11,7 @@ export function chatEnter(
   event: KeyboardEvent<HTMLTextAreaElement>,
   submit: () => void,
 ) {
-  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  if (event.key !== "Enter" || isComposingKey(event.nativeEvent)) return;
   const input = event.currentTarget;
   const send = event.ctrlKey || event.metaKey;
   const edit = send

@@ -38,8 +38,8 @@ class TrackerTileService : TileService() {
                 if (state?.tracker?.active == null) {
                     openPicker(state?.origin ?: ConnectionStore(this@TrackerTileService).origin)
                 } else {
-                    val revision = state.tracker.state?.optInt("revision") ?: return@launch
-                    PilotTracker.sync(this@TrackerTileService, "stop", state.binding, revision)
+                    val revision = state.tracker.state.optInt("revision")
+                    PilotTracker.stop(this@TrackerTileService, state.binding, revision)
                 }
             } catch (_: Exception) {
                 Toast.makeText(this@TrackerTileService, "Couldn't reach your server.", Toast.LENGTH_SHORT).show()

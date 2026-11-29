@@ -9,6 +9,7 @@ class NotificationSettings(BaseModel):
     enabled: bool = True
     android_enabled: bool = True
     plan_notice_minutes: Literal[0, 1, 5, 10] = 0
+    plan_repeat_minutes: Literal[0, 1, 2, 5, 10, 15, 30, 60] = 2
     quiet_hours: bool = False
     quiet_start_minute: int = Field(default=1320, ge=0, le=1439)
     quiet_end_minute: int = Field(default=480, ge=0, le=1439)

@@ -1,3 +1,4 @@
+import { isComposingKey } from "../../../lib/keyboard";
 import { FieldChanges } from "./field-changes";
 import { ActionProposals } from "./action-proposals";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog";
@@ -36,7 +37,6 @@ import type { AttachedSummary } from "./types";
 import { useQuery, useQueries } from "@tanstack/react-query";
 import { Button } from "../../../components/ui/button";
 import { Notice } from "../../../components/ui/notice";
-import { DatePicker } from "../../../components/ui/date-picker";
 import { useAndroidBackLayer } from "../../../lib/android-navigation";
 import { isAndroidPilot } from "../../../lib/android-pilot";
 import { useMobileLayout } from "../../../lib/layout";
@@ -300,30 +300,6 @@ export function AssistantPanel({
           setAway(!following.current);
         }}
       >
-        {a.scope && !a.attached && (
-          <details className="shared-ai-range">
-            <summary>
-              {dayLabel(a.scope.start, { day: "numeric", month: "short" })} to{" "}
-              {dayLabel(a.scope.end, { day: "numeric", month: "short" })}
-            </summary>
-            <label>
-              From
-              <DatePicker
-                value={a.scope.start}
-                label="AI start date"
-                onChange={(start) => a.setScope({ ...a.scope!, start })}
-              />
-            </label>
-            <label>
-              To
-              <DatePicker
-                value={a.scope.end}
-                label="AI end date"
-                onChange={(end) => a.setScope({ ...a.scope!, end })}
-              />
-            </label>
-          </details>
-        )}
         {a.loadingChat && (
           <p className="habit-help" role="status">
             Loading the chat…
@@ -855,7 +831,7 @@ export function AssistantPanel({
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
-                !event.nativeEvent.isComposing
+                !isComposingKey(event.nativeEvent)
               ) {
                 event.preventDefault();
                 void a.ask();
