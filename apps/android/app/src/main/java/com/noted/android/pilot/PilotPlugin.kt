@@ -34,6 +34,7 @@ import com.noted.android.notifications.NotificationSyncWorker
 import com.noted.android.notifications.PushRegistration
 import com.noted.android.notifications.PushState
 import com.noted.android.watch.WatchConnection
+import com.noted.update.AppUpdateActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -338,6 +339,14 @@ class PilotPlugin : Plugin() {
     @PluginMethod
     fun profile(call: PluginCall) {
         call.resolve(JSObject().put("server", api?.origin ?: JSONObject.NULL).put("packageName", context.packageName))
+    }
+
+    @PluginMethod
+    fun openAppUpdates(call: PluginCall) {
+        activity.runOnUiThread {
+            AppUpdateActivity.open(activity, api?.origin)
+            call.resolve()
+        }
     }
 
     @PluginMethod

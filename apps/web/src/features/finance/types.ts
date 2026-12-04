@@ -1,3 +1,5 @@
+export const MAX_FINANCE_PHOTOS = 10;
+
 export interface FinanceSettings {
   currency: "EUR" | "USD" | "GBP" | "RUB";
   gauge_maximum: number;

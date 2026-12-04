@@ -194,6 +194,7 @@ def main() -> None:
         check=True,
     )
     tasks = [
+        ":app-update:testDebugUnitTest",
         ":app:assembleDebug",
         ":app:testDebugUnitTest",
         ":app:lintDebug",

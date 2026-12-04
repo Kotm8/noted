@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3
+
+- Check for Android and Wear OS app updates in Settings and see download progress before confirming the installation. Install this first updater-enabled build using ADB or Devices in Noted on Windows.
+- Choose Digital, Analog, or Day strip in the Noted watch face editor.
+- Import up to 10 spending photos at once in Finance.
+- Keep large Ask AI images within the chat on phones.
+- Refresh the Android tracker widget after the app reconnects.
+
 ## 0.5.2
 
 - Fix first-time phone setup over USB in the Windows app.

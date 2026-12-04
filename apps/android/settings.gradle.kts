@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "NotedAndroid"
 include(":app")
+include(":app-update")
 include(":wear")
 include(":watchface")
 

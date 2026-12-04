@@ -10,8 +10,8 @@ android {
         applicationId = "com.noted.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.5.2"
+        versionCode = 21
+        versionName = "0.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,6 +49,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":app-update"))
     implementation(project(":capacitor-android"))
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.13.0")

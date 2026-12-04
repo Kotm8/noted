@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.noted.wear.data.WatchData
+import com.noted.wear.data.WatchStore
 import com.noted.wear.navigation.NotificationExtras
 import com.noted.wear.navigation.WatchDestination
 import com.noted.wear.navigation.WatchIntentRouter
@@ -43,6 +44,7 @@ import com.noted.wear.ui.screens.reminder
 import com.noted.wear.ui.screens.settings
 import com.noted.wear.ui.screens.upcomingList
 import com.noted.wear.watchface.WatchFaceActivity
+import com.noted.update.AppUpdateActivity
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -195,6 +197,11 @@ class WatchActivity : ComponentActivity() {
     }
 
     private fun route(intent: Intent) {
+        if (intent.component?.className == "com.noted.wear.ui.FaceTrackerShortcut") {
+            val current = WatchStore(this).snapshot()?.let(WatchData::current)
+            model.route(if (current == null) WatchDestination.Activities else WatchDestination.Home)
+            return
+        }
         val extras =
             object : NotificationExtras {
                 override fun string(key: String) = intent.getStringExtra(key)
@@ -270,7 +277,9 @@ class WatchActivity : ComponentActivity() {
                 snapshot.reminder(destination.messageId)?.let {
                     views.reminder(it, snapshot.snoozeMinutes, model)
                 } ?: goHome()
-            WatchDestination.Settings -> views.settings(model, ::openWatchFace)
+            WatchDestination.Settings -> views.settings(model, ::openWatchFace) {
+                AppUpdateActivity.open(this, model.serverOrigin())
+            }
             WatchDestination.Diagnostics ->
                 views.diagnostics(state, model) {
                     startActivity(

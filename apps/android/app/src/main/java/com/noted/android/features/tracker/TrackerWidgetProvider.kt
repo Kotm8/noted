@@ -47,7 +47,7 @@ class TrackerWidgetProvider : AppWidgetProvider() {
         } else super.onReceive(context, intent)
     }
 
-    private enum class Size { SMALL, WIDE, LARGE }
+    internal enum class Size { SMALL, WIDE, LARGE }
 
     companion object {
         private const val CONTROL = "com.noted.android.widget.TRACKER_ACTION"
@@ -81,7 +81,7 @@ class TrackerWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun layout(context: Context, id: Int, size: Size, data: TrackerWidgetData?, signedIn: Boolean): RemoteViews {
+        internal fun layout(context: Context, id: Int, size: Size, data: TrackerWidgetData?, signedIn: Boolean): RemoteViews {
             val resource = if (size == Size.SMALL) R.layout.tracker_widget_small else R.layout.tracker_widget_wide
             val views = RemoteViews(context.packageName, resource)
             val requiresSignIn = !signedIn || data?.status == "signed-out"
@@ -102,6 +102,8 @@ class TrackerWidgetProvider : AppWidgetProvider() {
                 return views
             }
 
+            views.visible(R.id.widget_content, true)
+            views.visible(R.id.widget_prompt, false)
             val running = data.active != null
             val hasSession = running || data.paused != null
             val name = data.current?.name ?: if (hasSession) "Tracking" else context.getString(R.string.tracker_widget_choose)

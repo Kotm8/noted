@@ -21,9 +21,14 @@ import com.noted.wear.surfaces.FaceRenderer
 import com.noted.wear.surfaces.SurfaceUpdates
 import com.noted.wear.watchface.WatchFaceInstaller
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,6 +42,44 @@ class WatchUiTest {
         File(context.getExternalFilesDir(null), "watch-ui/$phase").apply { mkdirs() }
     private lateinit var activity: WatchActivity
     private lateinit var snapshot: JSONObject
+
+    @Test
+    fun prepareWatchFaceComparison() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("face_preview") == "true")
+        check(Build.HARDWARE in listOf("ranchu", "goldfish"))
+        val now = Instant.now()
+        val hour = now.atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS).toInstant()
+        val fixture = WatchUiFixtures.snapshot()
+        fixture.getJSONArray("activities").getJSONObject(0).put("name", "Reading")
+        fixture.getJSONObject("tracker")
+            .put("server_time", now.toString())
+            .put("elapsed_seconds", 27 * 60)
+        val board = fixture.getJSONObject("board")
+        val plans = board.getJSONArray("plans")
+        val next = plans.getJSONObject(1)
+            .put("title", "Evening walk")
+            .put("timezone", ZoneId.systemDefault().id)
+            .put("start_at", hour.plusSeconds(3600).toString())
+            .put("end_at", hour.plusSeconds(5400).toString())
+        val later = plans.getJSONObject(2)
+            .put("timezone", ZoneId.systemDefault().id)
+            .put("start_at", hour.plusSeconds(6300).toString())
+            .put("end_at", hour.plusSeconds(7200).toString())
+        board.put("plans", JSONArray().put(next).put(later))
+        board.getJSONArray("sessions").getJSONObject(0)
+            .put("started_at", hour.plusSeconds(900).toString())
+            .put("ended_at", hour.plusSeconds(2520).toString())
+        store.saveSnapshot(fixture)
+        val installer = WatchFaceInstaller(context)
+        val installed = runBlocking { installer.state() }
+        val slot = runBlocking { installer.install() }
+        if (installed.slotId == null) {
+            shell("pm grant ${context.packageName} ${WatchFaceInstaller.ACTIVATE_PERMISSION}")
+            runBlocking { installer.activate(slot) }
+        }
+        SurfaceUpdates.request(context)
+        SystemClock.sleep(1200)
+    }
 
     @Test
     fun roundScreensAndWatchFaces() {

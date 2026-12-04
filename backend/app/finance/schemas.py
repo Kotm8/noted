@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MAX_MONEY = 9_000_000_000_000
+MAX_FINANCE_PHOTOS = 10
 Money = int
 Entity = Literal[
     "settings", "account", "entry", "purchase", "reservation", "payment", "occurrence", "import"
@@ -74,7 +75,7 @@ class EntryFields(Fields):
     name: str = Field(min_length=1, max_length=200)
     category: str = Field(default="Other", min_length=1, max_length=80)
     notes: str = Field(default="", max_length=8000)
-    photo_ids: list[UUID] = Field(default_factory=list, max_length=8)
+    photo_ids: list[UUID] = Field(default_factory=list, max_length=MAX_FINANCE_PHOTOS)
     payday_date: date | None = None
 
     @model_validator(mode="after")
@@ -96,7 +97,7 @@ class PurchaseFields(Fields):
     target_date: date | None = None
     notes: str = Field(default="", max_length=8000)
     link: str = Field(default="", max_length=2000)
-    photo_ids: list[UUID] = Field(default_factory=list, max_length=8)
+    photo_ids: list[UUID] = Field(default_factory=list, max_length=MAX_FINANCE_PHOTOS)
     status: Literal["considering", "saving", "bought"] = "considering"
     entry_id: UUID | None = None
 

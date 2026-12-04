@@ -13,7 +13,7 @@ import com.noted.wear.ui.WatchViews
 import java.time.Instant
 import java.time.ZoneId
 
-fun WatchViews.settings(model: WatchViewModel, openWatchFace: () -> Unit) {
+fun WatchViews.settings(model: WatchViewModel, openWatchFace: () -> Unit, openAppUpdates: () -> Unit) {
     text("Settings", 18f)
     text(
         "Layouts, text size, and favorites are in Noted's Settings › Watch appearance.",
@@ -22,6 +22,7 @@ fun WatchViews.settings(model: WatchViewModel, openWatchFace: () -> Unit) {
     )
     text("Last sync: ${clock(model.syncedAt())}", 12f, Color.GRAY)
     button("Watch face") { openWatchFace() }
+    button("App updates") { openAppUpdates() }
     button("Sync now") { model.refresh() }
     button("Diagnostics", "bell") { model.open(WatchDestination.Diagnostics) }
     text("Hold the face, then Customize to change steps, sleep, and battery.", 11f, Color.GRAY)

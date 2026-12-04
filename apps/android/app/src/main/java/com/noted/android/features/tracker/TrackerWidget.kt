@@ -22,7 +22,6 @@ import com.noted.android.data.SecretStore
 import com.noted.android.pilot.PilotTracker
 import java.io.IOException
 import java.time.temporal.ChronoUnit
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,10 +62,14 @@ internal object TrackerWidget {
         if (ids.isEmpty()) return
         val identity = PilotTracker.session(context)?.identity
         val previous = stored(context)
-        if (previous != null && previous.identity == identity) return
-        if (previous != null) store(context).clear()
-        TrackerWidgetProvider.render(context, ids, null, signedIn = identity != null)
-        if (identity != null) requestRefresh(context)
+        val snapshot = previous?.takeIf { it.identity == identity }
+        if (snapshot == null) {
+            if (previous != null) store(context).clear()
+            TrackerWidgetProvider.render(context, ids, null, signedIn = identity != null)
+        }
+        if (identity != null && (snapshot?.tracker == null || snapshot.token.isBlank() || snapshot.status == "offline")) {
+            requestRefresh(context, replace = true)
+        }
     }
 
     @Synchronized
@@ -105,9 +108,12 @@ internal object TrackerWidget {
 
     fun requestRefresh(context: Context, replace: Boolean = false) {
         if (widgetIds(context).isEmpty()) return
-        val work = OneTimeWorkRequestBuilder<TrackerWidgetWorker>().build()
+        val builder = OneTimeWorkRequestBuilder<TrackerWidgetWorker>()
+        if (replace && Build.VERSION.SDK_INT >= 31) {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }
         WorkManager.getInstance(context).enqueueUniqueWork(
-            REFRESH, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, work,
+            REFRESH, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, builder.build(),
         )
     }
 
@@ -126,8 +132,7 @@ internal object TrackerWidget {
             redraw(context)
             return null
         }
-        var data = stored(context)?.takeIf { it.identity == session.identity }
-            ?: TrackerWidgetData.fresh(session.identity, UUID.randomUUID().toString())
+        var data = TrackerWidgetData.forRefresh(session.identity, stored(context))
         try {
             withTimeout(8_000) {
                 data = data.withTracker(session.read(), boot(context))

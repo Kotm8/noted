@@ -8,8 +8,8 @@ android {
         applicationId = "com.noted.android.watchfacepush.noted"
         minSdk = 33
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.5.2"
+        versionCode = 21
+        versionName = "0.5.3"
     }
     signingConfigs {
         create("distribution") {

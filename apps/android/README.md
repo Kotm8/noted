@@ -8,6 +8,7 @@ The phone interface follows Noted's shared design language. Account appearance s
 
 - `app`: phone screens, local storage, authenticated networking, native notifications, and watch pairing.
 - `wear`: the Wear OS companion for tracking activities, plans, and reminders.
+- `app-update`: shared GitHub release checks, download progress, and Android installation.
 - `watchface`: the resource-only Watch Face Format package bundled with the watch APK.
 
 Phone screens live in `apps/web`. The Android module contains the scoped bridge, secure storage, Firebase, the tracker Quick Settings tile, photo capture, Android intents, and watch pairing.
@@ -27,6 +28,8 @@ Run `python scripts/android.py build` to build signed release APKs using the exi
 ## Connection and upgrade
 
 Enter your server as `notes.example.com` or `https://notes.example.com`. The app adds HTTPS to a bare hostname.
+
+Install the first updater-enabled build with ADB or **Settings > Devices** in Noted on Windows. For later releases, open **Settings > App updates > Check for updates**. Noted finds the signed APK matching its connected server's published version and shows download progress. After verification, choose **Install update** and confirm in Android. The first update can ask you to allow installs from Noted.
 
 The bottom bar includes Home, Food, Calendar and Finance. Habits takes the Food slot when Nutrition is disabled. Open the drawer to find Notes channels. Home shows the tracker, habit progress, Nutrition, tracked time, upcoming plans and reminders. Finance supports account balances and receipt photos.
 

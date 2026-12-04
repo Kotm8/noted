@@ -206,8 +206,10 @@
 }
 .shared-ai-pictures img,
 .shared-ai-change-picture {
+  display: block;
   width: 72px;
-  height: 72px;
+  max-width: 100%;
+  aspect-ratio: 1;
   border-radius: 5px;
   object-fit: cover;
 }
@@ -280,17 +282,21 @@
   display: flex;
   flex-wrap: wrap;
   flex-basis: 100%;
+  min-width: 0;
   gap: 6px;
   padding: 2px 2px 4px;
 }
 .shared-ai-attached > span {
   position: relative;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
+  flex: none;
   width: 56px;
   height: 56px;
 }
 .shared-ai-attached img {
+  display: block;
   width: 100%;
   height: 100%;
   border-radius: 5px;
@@ -302,12 +308,12 @@
 }
 .shared-ai-attached button {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: 2px;
+  right: 2px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 1px solid var(--border-default);
   border-radius: 50%;

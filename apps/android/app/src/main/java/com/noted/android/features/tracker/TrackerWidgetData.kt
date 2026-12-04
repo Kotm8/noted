@@ -11,6 +11,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -126,6 +127,10 @@ internal class TrackerWidgetData(private val data: JSONObject) {
 
         fun fresh(identity: Identity, token: String) =
             TrackerWidgetData(json("origin" to identity.origin, "binding" to identity.binding, "token" to token))
+
+        fun forRefresh(identity: Identity, cached: TrackerWidgetData?): TrackerWidgetData =
+            cached?.takeIf { it.identity == identity && it.token.isNotBlank() }
+                ?: fresh(identity, UUID.randomUUID().toString())
 
         fun activities(values: List<JSONObject>) = values.filterNot { it.optBoolean("archived") }
             .map { WidgetActivity(it.text("id"), it.text("name"), it.text("color")) }

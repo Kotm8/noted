@@ -53,6 +53,7 @@ type PilotTransfer = { id: string; direction: "upload" | "download" } & (
 
 export const androidPilot = registerPlugin<{
   profile(): Promise<PilotProfile>;
+  openAppUpdates(): Promise<void>;
   connect(value: { server: string }): Promise<Pick<PilotProfile, "server">>;
   request(value: PilotRequest): Promise<{
     status: number;

@@ -9,7 +9,12 @@ import { DatePicker } from "../../components/ui/date-picker";
 import { Notice } from "../../components/ui/notice";
 import { financeApi, photoUrl, useFinanceAction } from "./api";
 import { minor } from "./money";
-import type { FinanceBoard, FinanceAction, Entity } from "./types";
+import {
+  MAX_FINANCE_PHOTOS,
+  type FinanceBoard,
+  type FinanceAction,
+  type Entity,
+} from "./types";
 
 export interface EditorTarget {
   entity: Exclude<Entity, "settings" | "import">;
@@ -77,6 +82,28 @@ export function FinanceEditor({
   const entity = target.entity;
   const resolving =
     target.operation === "buy" || target.operation === "confirm";
+  async function addPhotos(files: File[]) {
+    if (!files.length || pending) return;
+    if (files.length > MAX_FINANCE_PHOTOS - photos.length) {
+      toast.error(
+        `Attach up to ${MAX_FINANCE_PHOTOS} images per ${entity === "entry" ? "transaction" : "purchase"}.`,
+      );
+      return;
+    }
+    setUploading(true);
+    try {
+      for (const file of files) {
+        const photo = await financeApi.photo(file);
+        setPhotos((current) => [...current, photo.id]);
+        setDirty(true);
+        request.current = null;
+      }
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }
   const update = (key: string, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
     setDirty(true);
@@ -375,6 +402,7 @@ export function FinanceEditor({
                       type="button"
                       className="icon-button"
                       aria-label="Remove image"
+                      disabled={pending}
                       onClick={() => {
                         setPhotos((current) =>
                           current.filter((item) => item !== id),
@@ -387,29 +415,22 @@ export function FinanceEditor({
                     </button>
                   </div>
                 ))}
-                {photos.length < 8 && (
+                {photos.length < MAX_FINANCE_PHOTOS && (
                   <label className="finance-photo-add">
                     <ImagePlus size={18} />
-                    <span>{uploading ? "Uploading…" : "Add image"}</span>
+                    <span>{uploading ? "Uploading…" : "Add images"}</span>
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       hidden
                       disabled={pending}
-                      onChange={async (event) => {
-                        const file = event.target.files?.[0];
-                        if (!file) return;
-                        setUploading(true);
-                        try {
-                          const photo = await financeApi.photo(file);
-                          setPhotos((current) => [...current, photo.id]);
-                          setDirty(true);
-                          request.current = null;
-                        } catch (error) {
-                          toast.error((error as Error).message);
-                        } finally {
-                          setUploading(false);
-                        }
+                      onChange={(event) => {
+                        const files = Array.from(
+                          event.currentTarget.files ?? [],
+                        );
+                        event.currentTarget.value = "";
+                        void addPhotos(files);
                       }}
                     />
                   </label>

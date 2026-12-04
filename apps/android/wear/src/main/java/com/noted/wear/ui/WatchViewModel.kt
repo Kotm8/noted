@@ -83,6 +83,8 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         load()
     }
 
+    fun serverOrigin(): String? = store.credentials()?.optString("origin")?.takeIf { it.isNotBlank() }
+
     /** Re-reads what's stored, for example after pairing or a background sync. */
     fun load() {
         val paired = store.credentials() != null

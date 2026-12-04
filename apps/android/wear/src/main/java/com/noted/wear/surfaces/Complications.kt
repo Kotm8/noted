@@ -10,6 +10,8 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.noted.wear.data.WatchData
 import com.noted.wear.data.WatchStore
+import com.noted.wear.navigation.WatchDestination
+import com.noted.wear.navigation.WatchIntentRouter
 import com.noted.wear.ui.WatchActivity
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -17,11 +19,12 @@ import java.util.concurrent.TimeUnit
 abstract class NotedComplication : SuspendingComplicationDataSourceService() {
     fun plain(text: String) = PlainComplicationText.Builder(text).build()
 
-    fun open() =
+    fun open(destination: WatchDestination = WatchDestination.Home) =
         PendingIntent.getActivity(
             this,
-            0,
-            Intent(this, WatchActivity::class.java),
+            destination.encode().hashCode(),
+            Intent(this, WatchActivity::class.java)
+                .putExtra(WatchIntentRouter.SURFACE, destination.encode()),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -29,25 +32,31 @@ abstract class NotedComplication : SuspendingComplicationDataSourceService() {
         type: ComplicationType,
         value: ComplicationText,
         title: String = "Noted",
+        destination: WatchDestination = WatchDestination.Home,
     ): ComplicationData =
         if (type == ComplicationType.LONG_TEXT)
             LongTextComplicationData.Builder(value, plain(title))
                 .setTitle(plain(title))
-                .setTapAction(open())
+                .setTapAction(open(destination))
                 .build()
         else
             ShortTextComplicationData.Builder(value, plain(title))
                 .setTitle(plain(title))
-                .setTapAction(open())
+                .setTapAction(open(destination))
                 .build()
 
     override fun getPreviewData(type: ComplicationType): ComplicationData =
         text(type, plain("Noted"))
+
+    fun staleAt(store: WatchStore, now: Instant): Instant? =
+        store.syncedAt().takeIf { it > 0 && now.toEpochMilli() - it >= TimeUnit.MINUTES.toMillis(20) }
+            ?.let(Instant::ofEpochMilli)
 }
 
 class ActivityComplication : NotedComplication() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
-        val snapshot = WatchStore(this).snapshot()
+        val store = WatchStore(this)
+        val snapshot = store.snapshot()
         val hidden = snapshot?.optJSONObject("settings")?.optBoolean("hide_contents") == true
         val current = snapshot?.let { WatchData.current(it) }
         val value =
@@ -57,28 +66,62 @@ class ActivityComplication : NotedComplication() {
                 hidden -> "Tracking"
                 else -> current.optString("name")
             }
-        return text(request.complicationType, plain(value), "Current activity")
+        val stale = staleAt(store, Instant.now())
+        val status = when {
+            stale != null -> "Last synced ${WatchData.time(stale.toString())}"
+            current == null -> ""
+            snapshot?.optJSONObject("tracker")?.optJSONObject("active") != null -> "Tracking"
+            else -> "Paused"
+        }
+        return text(
+            request.complicationType,
+            plain(value),
+            if (request.complicationType == ComplicationType.LONG_TEXT) status else "Current activity",
+            if (snapshot != null && current == null) WatchDestination.Activities else WatchDestination.Home,
+        )
     }
 }
 
 class ElapsedComplication : NotedComplication() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
-        val snapshot =
-            WatchStore(this).snapshot() ?: return text(request.complicationType, plain("--:--"))
-        val elapsed = WatchData.elapsed(snapshot)
-        val tracker = snapshot.getJSONObject("tracker")
+        val store = WatchStore(this)
+        val snapshot = store.snapshot()
+        val now = Instant.now()
+        val stale = staleAt(store, now)
+        val elapsed = snapshot?.let { WatchData.elapsed(it, (stale ?: now).toEpochMilli()) } ?: 0L
+        val tracker = snapshot?.optJSONObject("tracker")
+        val current = snapshot?.let(WatchData::current)
         val value =
-            if (tracker.optJSONObject("active") != null) {
+            if (stale == null && tracker?.optJSONObject("active") != null) {
                 TimeDifferenceComplicationText.Builder(
                         TimeDifferenceStyle.STOPWATCH,
-                        CountUpTimeReference(Instant.now().minusSeconds(elapsed)),
+                        CountUpTimeReference(now.minusSeconds(elapsed)),
                     )
                     .setMinimumTimeUnit(TimeUnit.MINUTES)
                     .build()
-            } else if (WatchData.current(snapshot) != null) plain(WatchData.duration(elapsed))
+            } else if (current != null) plain(WatchData.duration(elapsed))
             // With nothing tracked, the faces show what today added up to instead.
-            else plain("${WatchData.hours(WatchData.trackedToday(snapshot))} today")
-        return text(request.complicationType, value, "Tracked time")
+            else plain(snapshot?.let { "${WatchData.hours(WatchData.trackedToday(it))} today" } ?: "--:--")
+        if (request.complicationType != ComplicationType.LONG_TEXT)
+            return text(request.complicationType, value, "Tracked time")
+        val strip = DayStripFace(snapshot, now, stale).apply { draw() }
+        val faceElapsed = when {
+            current == null -> plain("")
+            stale == null && tracker?.optJSONObject("active") != null ->
+                TimeDifferenceComplicationText.Builder(
+                        TimeDifferenceStyle.SHORT_WORDS_SINGLE_UNIT,
+                        CountUpTimeReference(now.minusSeconds(elapsed).plusSeconds(59)),
+                    )
+                    .build()
+            elapsed < 3600 -> plain("${elapsed / 60} min")
+            else -> plain(WatchData.hours(elapsed))
+        }
+        return LongTextComplicationData.Builder(value, plain("Tracked time and upcoming plans"))
+            .setTitle(faceElapsed)
+            .setSmallImage(SmallImage.Builder(Icon.createWithBitmap(strip.base), SmallImageType.PHOTO).build())
+            .setMonochromaticImage(MonochromaticImage.Builder(Icon.createWithBitmap(strip.accent)).build())
+            .setTapAction(open(WatchDestination.Upcoming))
+            .build()
     }
 }
 
@@ -145,7 +188,7 @@ class PlanComplication : NotedComplication() {
         return RangedValueComplicationData.Builder(left?.first ?: 0f, 0f, 1f, plain(next))
             .setText(plain(left?.let { "${it.second}m left" } ?: " "))
             .setTitle(plain(next))
-            .setTapAction(open())
+            .setTapAction(open(WatchDestination.Upcoming))
             .build()
     }
 

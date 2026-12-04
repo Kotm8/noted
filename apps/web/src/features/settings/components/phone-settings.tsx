@@ -9,6 +9,7 @@ import {
   type Section,
 } from "../settings-navigation";
 import { SettingsContent } from "./settings-sections";
+import { AndroidAppUpdatesButton } from "./android-app-updates-button";
 
 const preferences = [
   "appearance",
@@ -133,6 +134,7 @@ export function PhoneSettings({
               <section>
                 <h2>Preferences</h2>
                 {preferences.map(row)}
+                <AndroidAppUpdatesButton phone />
               </section>
               <section>
                 <h2>Account</h2>

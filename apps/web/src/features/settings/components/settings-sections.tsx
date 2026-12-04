@@ -1,6 +1,8 @@
 import { LogOut } from "lucide-react";
+import { isAndroidPilot } from "../../../lib/android-pilot";
 import { useLogout } from "../../auth/hooks/use-logout";
 import { AppearancePanel } from "./appearance-panel";
+import { AndroidAppUpdatesButton } from "./android-app-updates-button";
 import { ServerPanel } from "./server-panel";
 import { BackupsPanel } from "../../backups/components/backups-panel";
 import { NotificationsPanel } from "../../notifications/notifications-panel";
@@ -54,6 +56,7 @@ export function SettingsNavigation({
           </button>
         );
       })}
+      {isAndroidPilot && <AndroidAppUpdatesButton />}
       <div className="settings-navigation-end">
         <button
           className="settings-signout"

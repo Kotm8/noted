@@ -12,8 +12,8 @@ android {
         applicationId = "com.noted.android"
         minSdk = 33
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.5.2"
+        versionCode = 21
+        versionName = "0.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { buildConfig = true }
@@ -42,6 +42,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":app-update"))
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.fragment:fragment:1.8.9")
     implementation("androidx.core:core-ktx:1.16.0")

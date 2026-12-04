@@ -19,4 +19,11 @@
     <string name="layout_health">Hero + health</string>
     <string name="layout_morning">Morning</string>
     <string name="layout_agenda">Agenda</string>
+    <string name="layout_digital">Digital</string>
+    <string name="layout_analog">Analog</string>
+    <string name="layout_daystrip">Day strip</string>
+    <string name="face_accent">Accent</string>
+    <string name="accent_yellow">Noted yellow</string>
+    <string name="accent_blue">Ice blue</string>
+    <string name="accent_sage">Sage</string>
 </resources>

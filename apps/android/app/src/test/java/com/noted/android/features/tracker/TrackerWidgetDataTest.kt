@@ -1,11 +1,29 @@
 package com.noted.android.features.tracker
 
+import com.noted.android.pilot.PilotTracker.Identity
 import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackerWidgetDataTest {
+    @Test
+    fun refreshRestoresControlsAfterUnauthorizedResponse() {
+        val identity = Identity("https://notes.example.com", "account")
+        val signedOut = TrackerWidgetData.fresh(identity, "").withStatus("signed-out")
+
+        val recovered = TrackerWidgetData.forRefresh(identity, signedOut)
+
+        assertEquals(identity, recovered.identity)
+        assertTrue(recovered.token.isNotBlank())
+        assertSame(recovered, TrackerWidgetData.forRefresh(identity, recovered))
+        val switched = TrackerWidgetData.forRefresh(identity.copy(binding = "another-account"), recovered)
+        assertNotEquals(recovered.token, switched.token)
+    }
+
     @Test
     fun timelineUsesTrackingTimezoneAndKeepsFinishedSessions() {
         val data = TrackerWidgetData(JSONObject("""

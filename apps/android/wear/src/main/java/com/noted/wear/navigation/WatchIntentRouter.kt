@@ -21,6 +21,7 @@ object WatchIntentRouter {
     const val DELAY = "delay"
     const val ACTION = "action"
     const val REVISION = "revision"
+    const val SURFACE = "noted_surface"
 
     fun route(extras: NotificationExtras): WatchDestination? {
         val prompt = extras.string(PROMPT)?.takeIf(::isId)
@@ -34,7 +35,12 @@ object WatchIntentRouter {
             prompt != null && extras.flag(DELAY) -> WatchDestination.Delay(prompt)
             prompt != null -> WatchDestination.PromptDetails(prompt)
             message != null -> WatchDestination.ReminderDetails(message)
-            else -> null
+            else -> when (extras.string(SURFACE)) {
+                "home" -> WatchDestination.Home
+                "activities" -> WatchDestination.Activities
+                "upcoming" -> WatchDestination.Upcoming
+                else -> null
+            }
         }
     }
 

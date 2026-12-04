@@ -16,6 +16,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity-alias
+            android:name=".ui.FaceTrackerShortcut"
+            android:targetActivity=".ui.WatchActivity"
+            android:exported="true" />
         <service android:name=".connection.PairingService" android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED"/>
